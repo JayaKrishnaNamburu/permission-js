@@ -1,10 +1,16 @@
 # @permissionjs/core
 
-Browser capability access and diagnostics for camera, microphone, geolocation,
+Browser permission APIs, made consistent for camera, microphone, geolocation,
 notifications, and clipboard.
 
-`inspect()` and `snapshot()` never prompt. They return the platform facts
-(`supported`, `state`, `queryable`, `secureContext`, `inIframe`,
+The browser provides the permission APIs, but not a consistent answer across
+browsers. This package handles those inconsistencies: one typed client for the
+six capabilities we cover, with feature detection and browser-specific fallbacks.
+Bowser supplies the browser and engine facts for the special-case branches; the
+actual APIs remain the source of truth.
+
+`inspect()` and `snapshot()` never prompt. They return the platform
+facts (`supported`, `state`, `queryable`, `secureContext`, `inIframe`,
 `userActivation`, `policy`) plus derived `canRequest` and `advice`. Acquisition
 methods return the resource or a `PermissionError` carrying the browser's error
 `name` (and geolocation `code`).
@@ -22,10 +28,17 @@ import { PermissionClient, PermissionError } from '@permissionjs/core';
 
 const permissions = new PermissionClient();
 const snapshot = await permissions.snapshot();
+const diagnostic = snapshot.camera;
 const button = document.querySelector('button');
 const video = document.querySelector('video');
 
-if (snapshot.camera.state === 'prompt' && snapshot.camera.canRequest) {
+const blocked =
+  !diagnostic.supported ||
+  !diagnostic.secureContext ||
+  diagnostic.policy.allowed === false ||
+  diagnostic.state === 'denied';
+
+if (!blocked) {
   // Call this from a click handler, never on mount.
   button?.addEventListener('click', async () => {
     try {

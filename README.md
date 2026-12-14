@@ -1,8 +1,20 @@
 # @permissionjs
 
-Browser capability access and diagnostics.
+Browser permission APIs, made consistent.
 
-The `@permissionjs` packages are not just permission checkers. They help you:
+The browser gives you `navigator.permissions.query()`, but not a consistent
+answer across browsers. Permission names differ, unsupported names are rejected,
+WebKit change events are unreliable, Permissions Policy is not introspectable
+everywhere, and iOS adds install and gesture rules. @permissionjs handles those
+inconsistencies: one typed client for the six capabilities we cover, with feature
+detection, browser and engine facts, and browser-specific fallbacks behind the
+same surface. More permissions will be added over time.
+
+Bowser supplies the browser and engine facts used to select special-case branches.
+It does not replace feature detection; checks against the actual APIs remain the
+source of truth.
+
+They help you:
 
 - **Detect** whether a browser capability is available in the current context.
 - **Inspect** the permission state when the browser can report it.
@@ -48,13 +60,22 @@ npx skills add JayaKrishnaNamburu/permission-js --skill permissionjs -g
 
 | Package | Purpose |
 | --- | --- |
-| `@permissionjs/core` | Framework-independent SDK |
-| `@permissionjs/react` | React provider and hooks |
+| `@permissionjs/core` | Consistency layer over browser permission APIs |
+| `@permissionjs/react` | React provider and hooks for the same consistency layer |
 | `@permissionjs/web` | Private capability demo bench |
 
 ```sh
 pnpm add @permissionjs/core
 pnpm add @permissionjs/react react
+```
+
+## API docs
+
+The capability bench serves the generated TypeDoc reference at
+`/docs/index.html`. Regenerate it with:
+
+```sh
+pnpm exec chomp build:docs
 ```
 
 ## Tree-shakable entry points
@@ -109,7 +130,7 @@ import { PermissionClient, PermissionError } from '@permissionjs/core';
 
 const permissions = new PermissionClient();
 
-// Read every capability without prompting.
+// Read all six capabilities without prompting.
 const snapshot = await permissions.snapshot();
 console.log(snapshot.camera.state, snapshot.notifications.state);
 
@@ -261,7 +282,7 @@ globals.
 pnpm install
 pnpm exec chomp dev       # capability demo bench
 pnpm exec chomp check     # lint + typecheck + build
-pnpm exec chomp build     # packages and web app
+pnpm exec chomp build     # packages, API docs, and web app
 pnpm exec chomp clean
 ```
 
@@ -271,10 +292,3 @@ runnable directly for individual packages, for example:
 ```sh
 pnpm --filter @permissionjs/core build
 ```
-
-## Status
-
-Iteration 1 ships the core API, React bindings, and a capability bench that
-exercises every capability.
-
-Tests, browser coverage, package validation, size budgets, and the public release gate land in iteration 2.

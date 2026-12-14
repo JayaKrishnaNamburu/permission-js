@@ -1,5 +1,4 @@
 import { AccessGuard } from '../access';
-import { isIOS, isSecureContext, queryPermissionState, requireBrowser } from '../browser';
 import {
   ADVICE,
   createDiagnostic,
@@ -7,6 +6,7 @@ import {
   uniqueAdvice,
   withPolicyHint,
 } from '../diagnostics';
+import { isIOS, isSecureContext, queryPermissionState, requireBrowser } from '../environment';
 import { PermissionError } from '../errors';
 import { canResetPermission, resetPermission } from '../reset';
 import type {
@@ -231,7 +231,7 @@ export class MediaAccess<TOptions> extends AccessGuard {
 
     if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
       if (after.queryable && after.state === 'prompt') {
-        return new PermissionError(`The ${this.capability} request was dismissed.`, {
+        return new PermissionError(`The ${this.capability} prompt was dismissed.`, {
           name: 'NotAllowedError',
           capability: this.capability,
           advice: [ADVICE.dismissed, ADVICE.gesture],

@@ -1,4 +1,4 @@
-import { getPermissionStatus, isWebKit } from './browser';
+import { getPermissionStatus, isWebKit } from './environment';
 import type { Capability, CapabilityDiagnostic, PermissionWatcher, WatchHandle } from './types';
 
 export function watchPermission(

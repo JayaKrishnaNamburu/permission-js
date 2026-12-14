@@ -3,7 +3,7 @@ import type { ReadoutState } from '../lib/diagnostics';
 import { stateLabel } from '../lib/diagnostics';
 import { StateLamp } from './StateLamp';
 
-export interface RailItem {
+interface RailItem {
   spec: CapabilitySpec;
   state: ReadoutState;
 }

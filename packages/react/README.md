@@ -3,6 +3,9 @@
 React provider and `usePermission` hook for browser capability access and
 diagnostics. Hooks observe only; they never prompt or acquire.
 
+A thin React binding over the typed client. The web platform does the work; this
+package makes the same consistency layer observable from React.
+
 ## Install
 
 ```sh
@@ -32,7 +35,13 @@ function CameraStatus() {
       <button
         type="button"
         onClick={() => client.camera.acquire({ video: true })}
-        disabled={!diagnostic?.canRequest || diagnostic.state === 'denied'}
+        disabled={
+          !diagnostic ||
+          !diagnostic.supported ||
+          !diagnostic.secureContext ||
+          diagnostic.policy.allowed === false ||
+          diagnostic.state === 'denied'
+        }
       >
         Start camera
       </button>

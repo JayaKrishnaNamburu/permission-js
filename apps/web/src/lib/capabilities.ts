@@ -18,10 +18,16 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Camera',
     summary: 'Open a video preview from the default camera.',
     apparatus: 'Video preview',
-    example: `const state = await client.inspect('camera');
+    example: `button.addEventListener('click', async () => {
+  const state = await client.inspect('camera');
 
-button.addEventListener('click', async () => {
-  if (!state.canRequest) return;
+  const blocked =
+    !state.supported ||
+    !state.secureContext ||
+    state.policy.allowed === false ||
+    state.state === 'denied';
+
+  if (blocked) return;
 
   const session = await client.camera.acquire();
   video.srcObject = session.stream;
@@ -81,7 +87,14 @@ button.addEventListener('click', async () => {
     apparatus: 'Clipboard in',
     example: `button.addEventListener('click', async () => {
   const state = await client.inspect('clipboard-read');
-  if (!state.canRequest) return;
+
+  const blocked =
+    !state.supported ||
+    !state.secureContext ||
+    state.policy.allowed === false ||
+    state.state === 'denied';
+
+  if (blocked) return;
 
   const text = await client.clipboard.readText();
   console.log(text);

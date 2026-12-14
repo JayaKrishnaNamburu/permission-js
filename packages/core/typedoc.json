@@ -1,0 +1,9 @@
+{
+  "name": "@permissionjs/core",
+  "entryPoints": ["src/client.ts"],
+  "tsconfig": "tsconfig.docs.json",
+  "readme": "README.md",
+  "excludePrivate": true,
+  "excludeProtected": true,
+  "excludeInternal": true
+}

@@ -1,4 +1,4 @@
-import type { PermissionSnapshot } from '@permissionjs/core';
+import { ADVICE, type PermissionSnapshot } from '@permissionjs/core';
 import { usePermissionsClient } from '@permissionjs/react';
 import { useEffect, useState } from 'react';
 import { CAPABILITIES, type CapabilitySpec } from '../lib/capabilities';
@@ -8,7 +8,7 @@ import { CodeBlock } from './CodeBlock';
 import { CopyButton } from './CopyButton';
 import { StateLamp } from './StateLamp';
 
-const RESET_ADVICE_ID = 'reset-in-browser-settings';
+const RESET_ADVICE_ID = ADVICE.reset.id;
 
 const SNAPSHOT_EXAMPLE = `const client = new PermissionClient();
 const snapshot = await client.snapshot();

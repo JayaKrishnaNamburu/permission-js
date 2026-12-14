@@ -1,4 +1,4 @@
-import { getPolicy, hasTransientActivation, isInIframe, isSecureContext } from './browser';
+import { getPolicy, hasTransientActivation, isInIframe, isSecureContext } from './environment';
 import { PermissionError } from './errors';
 import type {
   Advice,
@@ -49,8 +49,8 @@ export const ADVICE = {
     message: 'The device is in use by another application. Close it and try again.',
   },
   dismissed: {
-    id: 'request-dismissed',
-    message: 'The request was dismissed. Try again from a click and choose Allow.',
+    id: 'prompt-dismissed',
+    message: 'The prompt was dismissed. Try again from a click and choose Allow.',
   },
   reset: {
     id: 'reset-in-browser-settings',
@@ -95,7 +95,7 @@ export interface DiagnosticBase {
  * Facts read directly from the platform plus the browser-reported permission
  * state. Everything else (advice, `canRequest`) is derived.
  */
-export interface DiagnosticInput {
+interface DiagnosticInput {
   supported?: boolean;
   state?: PermissionState | null;
   queryable?: boolean;

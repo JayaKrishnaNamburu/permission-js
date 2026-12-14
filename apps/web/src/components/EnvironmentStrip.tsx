@@ -1,4 +1,5 @@
 import type { CapabilityDiagnostic } from '@permissionjs/core';
+import { type BrowserInfo, getBrowserInfo } from '@permissionjs/core/browser';
 
 type FactTone = 'ok' | 'warn' | 'plain';
 
@@ -8,73 +9,58 @@ interface Fact {
   tone: FactTone;
 }
 
-function isEmbedded(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-}
-
-function browserName(): string {
-  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  if (!ua) {
+function browserLabel(info: BrowserInfo | null): string {
+  if (!info) {
     return 'Unknown';
   }
-  if (/Firefox\/|FxiOS\//.test(ua)) {
-    return 'Firefox';
-  }
-  if (/Edg\//.test(ua)) {
-    return 'Edge';
-  }
-  if (/OPR\//.test(ua)) {
-    return 'Opera';
-  }
-  if (/Chrome\/|Chromium\/|CriOS\//.test(ua)) {
-    return 'Chromium';
-  }
-  if (/Safari\//.test(ua)) {
-    return 'Safari';
-  }
-  return 'Unknown';
-}
 
-function policyReported(): boolean {
-  if (typeof document === 'undefined') {
-    return false;
+  switch (info.name) {
+    case 'chrome':
+      return 'Chrome';
+    case 'safari':
+      return 'Safari';
+    case 'firefox':
+      return 'Firefox';
+    case 'edge':
+      return 'Edge';
+    case 'opera':
+      return 'Opera';
+    case 'samsung-internet':
+      return 'Samsung Internet';
+    default:
+      return 'Other';
   }
-  return Boolean((document as Document & { featurePolicy?: unknown }).featurePolicy);
 }
 
 function buildFacts(diagnostic: CapabilityDiagnostic | null): Fact[] {
-  const secure =
-    diagnostic?.secureContext ??
-    (typeof window !== 'undefined' ? (window.isSecureContext ?? false) : false);
-  const embedded = diagnostic?.inIframe ?? isEmbedded();
-  const policy = diagnostic ? diagnostic.policy.source === 'feature-policy' : policyReported();
+  const secure = diagnostic?.secureContext;
+  const embedded = diagnostic?.inIframe;
+  const policySource = diagnostic?.policy.source;
 
   return [
     {
       label: 'Context',
-      value: secure ? 'Secure' : 'Insecure',
-      tone: secure ? 'ok' : 'warn',
+      value: secure === undefined ? '—' : secure ? 'Secure' : 'Insecure',
+      tone: secure === undefined ? 'plain' : secure ? 'ok' : 'warn',
     },
     {
       label: 'Frame',
-      value: embedded ? 'Embedded' : 'Top level',
+      value: embedded === undefined ? '—' : embedded ? 'Embedded' : 'Top level',
       tone: 'plain',
     },
     {
       label: 'Policy',
-      value: policy ? 'Queryable' : 'Not exposed',
+      value:
+        policySource === undefined
+          ? '—'
+          : policySource === 'feature-policy'
+            ? 'Queryable'
+            : 'Not exposed',
       tone: 'plain',
     },
     {
       label: 'Browser',
-      value: browserName(),
+      value: browserLabel(getBrowserInfo()),
       tone: 'plain',
     },
   ];

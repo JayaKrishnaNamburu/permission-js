@@ -11,7 +11,6 @@ export type ClipboardOperation = Extract<Capability, `clipboard-${string}`>;
 export interface Advice {
   id: string;
   message: string;
-  url?: string;
 }
 
 /**
@@ -42,7 +41,8 @@ export interface PolicyDiagnostic {
  *   // The document blocks it; show diagnostic.advice.
  * } else if (diagnostic.state === 'denied') {
  *   // Browser settings are the only fix.
- * } else if (diagnostic.canRequest) {
+ * } else {
+ *   // The capability can be requested, or is already granted.
  *   // Render a button that calls acquire().
  * }
  * ```
@@ -52,8 +52,8 @@ export interface CapabilityDiagnostic {
   /** The browser exposes the API and the document is browser-like. */
   supported: boolean;
   /**
-   * The state reported by the Permissions API. `null` means the browser did
-   * not report one (typically unqueryable or unsupported).
+   * The state reported by the Permissions API. `prompt` means no decision yet.
+   * `null` means the browser did not report a state.
    */
   state: PermissionState | null;
   /** Whether the browser can report `state` before a request. */

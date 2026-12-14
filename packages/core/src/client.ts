@@ -33,11 +33,17 @@ import { watchPermission } from './watch';
  * import { PermissionClient, PermissionError } from '@permissionjs/core';
  *
  * const permissions = new PermissionClient();
- * const snapshot = await permissions.snapshot();
+ * const diagnostic = await permissions.inspect('camera');
  * const video = document.querySelector('video');
  *
- * if (snapshot.camera.state === 'prompt' && snapshot.camera.canRequest) {
- *   // Call this from a click handler, never on mount.
+ * const blocked =
+ *   !diagnostic.supported ||
+ *   !diagnostic.secureContext ||
+ *   diagnostic.policy.allowed === false ||
+ *   diagnostic.state === 'denied';
+ *
+ * if (!blocked) {
+ *   // Call acquire from a click handler, never on mount.
  *   try {
  *     const session = await permissions.camera.acquire({ video: true });
  *     if (video) video.srcObject = session.stream;
@@ -76,7 +82,7 @@ export class PermissionClient {
   }
 
   /**
-   * Inspects one capability without triggering a browser prompt.
+   * Inspects one capability without prompting.
    *
    * Never rejects: an unexpected failure resolves to a diagnostic with
    * `state: null`. Call this before acquisition to decide what the UI shows.

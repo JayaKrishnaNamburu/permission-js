@@ -21,11 +21,7 @@ export function serializeError(error: unknown): Record<string, unknown> {
       ...(error.code === undefined ? {} : { code: error.code }),
       capability: error.capability,
       message: error.message,
-      advice: error.advice.map(({ id, message, url }) => ({
-        id,
-        message,
-        ...(url ? { url } : {}),
-      })),
+      advice: error.advice.map(({ id, message }) => ({ id, message })),
     };
   }
 

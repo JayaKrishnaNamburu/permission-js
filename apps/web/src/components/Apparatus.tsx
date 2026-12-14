@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export type ApparatusTone = 'idle' | 'wait' | 'live' | 'done' | 'warn';
+type ApparatusTone = 'idle' | 'wait' | 'live' | 'done' | 'warn';
 
 interface ApparatusProps {
   label: string;

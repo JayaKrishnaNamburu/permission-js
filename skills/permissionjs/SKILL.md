@@ -55,7 +55,7 @@ The root entry exports the client and the accessor classes. Subpaths such as
 2. **Acquire only from a user gesture.** Call `acquire()`, `get()`, `request()`,
    `readText()`, and `writeText()` from a click or tap handler. Never from
    `useEffect`, a mount handler, or module scope.
-3. **Hooks observe; they never request.** In React, render with `usePermission`
+3. **Hooks observe; they never prompt.** In React, render with `usePermission`
    and request from an event handler.
 4. **One capability per gesture.** Do not fire several permission prompts from
    one click.
@@ -210,7 +210,7 @@ interface CapabilityDiagnostic {
   userActivation: boolean;
   policy: { allowed: boolean | 'unknown'; source: 'feature-policy' | 'unknown' };
   canRequest: boolean;     // a request is worth attempting
-  advice: { id: string; message: string; url?: string }[];
+  advice: { id: string; message: string }[];
 }
 ```
 
@@ -239,7 +239,7 @@ if (!diagnostic.supported || !diagnostic.secureContext) {
 | `supported === false` | Browser lacks the API; feature-detect and degrade. |
 | `queryable === false`, `state: null` | Firefox/Safari cannot report state; request from a gesture and handle the result. |
 | Error `NotReadableError` | Another app holds the device; ask the user to close it. |
-| Error `NotAllowedError` with `request-dismissed` advice | The prompt was dismissed; retry from a fresh gesture. |
+| Error `NotAllowedError` with `prompt-dismissed` advice | The prompt was dismissed; retry from a fresh gesture. |
 | Error `GeolocationPositionError` code `1` | Location denied; browser settings are the fix. |
 
 ## Do not

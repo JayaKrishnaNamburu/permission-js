@@ -1,16 +1,17 @@
 # @permissionjs
 
-> Browser capability access and diagnostics for camera, microphone, geolocation, notifications, and clipboard. Explains *why* access fails, not just whether it is allowed.
+> Browser permission APIs, made consistent for camera, microphone, geolocation, notifications, and clipboard. Explains *why* access fails, not just whether it is allowed.
 
-`@permissionjs/core` is a TypeScript SDK for web apps. `inspect()` reports what the
-platform exposes without prompting: the browser permission state, Permissions
-Policy, secure context, iframe status, user activation, and missing devices.
+`@permissionjs/core` is a TypeScript SDK that makes browser permission APIs
+consistent across browsers. `inspect()` reports what the platform exposes without
+prompting: the browser permission state, Permissions Policy, secure context,
+iframe status, user activation, and missing devices.
 Acquisition methods return the resource or a normalized `PermissionError` with
 the browser’s error `name` (and geolocation `code`) plus actionable `advice`.
 
 ## Packages
 
-- `@permissionjs/core` (`packages/core`): framework-independent client, capability accessors, diagnostics, errors. No runtime dependencies; browser detection is bundled at build time.
+- `@permissionjs/core` (`packages/core`): framework-independent client, capability accessors, diagnostics, errors. Combines feature detection with browser and engine facts for special cases. No runtime dependencies; browser detection is bundled at build time.
 - `@permissionjs/react` (`packages/react`): `PermissionsProvider`, `usePermission`. Hooks observe; they never prompt.
 
 Tree-shakable subpaths: `@permissionjs/core/client`, `/camera`, `/microphone`,
@@ -28,6 +29,10 @@ Install the agent skill with the Agent Skills CLI:
 ```sh
 npx skills add JayaKrishnaNamburu/permission-js --skill permissionjs
 ```
+
+## Docs
+
+The web app serves the generated API reference at `/docs/index.html`.
 
 ## Repository map
 
@@ -97,7 +102,7 @@ const { diagnostic, loading, refresh } = usePermission('camera');
 ## Vocabulary
 
 - Capabilities: `camera`, `microphone`, `geolocation`, `notifications`, `clipboard-read`, `clipboard-write`.
-- Permission states (spec): `granted`, `denied`, `prompt`. `state` is `null` when the browser did not report one.
+- Permission states (spec): `granted`, `denied`, `prompt`. `prompt` means no decision yet. `state` is `null` when the browser did not report one.
 - Platform facts: `supported`, `queryable`, `secureContext`, `inIframe`, `userActivation`, `policy`.
 - Error names (browser): `NotAllowedError`, `NotFoundError`, `NotReadableError`, `OverconstrainedError`, `SecurityError`, `AbortError`, `NotSupportedError`, `UnknownError`; geolocation uses `GeolocationPositionError` plus `code` 1/2/3.
 

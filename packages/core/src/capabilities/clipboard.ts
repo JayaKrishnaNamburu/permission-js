@@ -1,18 +1,18 @@
 import { AccessGuard } from '../access';
 import {
-  hasTransientActivation,
-  isChromium,
-  isSecureContext,
-  queryPermissionState,
-  requireBrowser,
-} from '../browser';
-import {
   ADVICE,
   createDiagnostic,
   diagnosticToError,
   uniqueAdvice,
   withPolicyHint,
 } from '../diagnostics';
+import {
+  hasTransientActivation,
+  isChromium,
+  isSecureContext,
+  queryPermissionState,
+  requireBrowser,
+} from '../environment';
 import { PermissionError } from '../errors';
 import { canResetPermission, resetPermission } from '../reset';
 import type {

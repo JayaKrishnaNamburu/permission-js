@@ -10,15 +10,15 @@ import { usePermissionsClient } from './provider';
 export interface PermissionResult {
   diagnostic: CapabilityDiagnostic | null;
   loading: boolean;
-  /** Re-inspects the capability and resumes watching. */
+  /** Re-inspects the capability while the active watch continues. */
   refresh: () => void;
 }
 
 /**
  * Observes one capability and re-renders when the browser reports a change.
  *
- * Never prompts or acquires. Render status from `diagnostic`, and call an
- * acquisition method from a click handler. `diagnostic.canRequest` is the
+ * Never prompts or acquires. Render status from `diagnostic`, and call
+ * an acquisition method from a click handler. `diagnostic.canRequest` is the
  * derived hint for whether a request is worth attempting.
  *
  * @example
@@ -35,7 +35,13 @@ export interface PermissionResult {
  *     <>
  *       <button
  *         type="button"
- *         disabled={!diagnostic?.canRequest || diagnostic.state === 'denied'}
+ *         disabled={
+ *           !diagnostic ||
+ *           !diagnostic.supported ||
+ *           !diagnostic.secureContext ||
+ *           diagnostic.policy.allowed === false ||
+ *           diagnostic.state === 'denied'
+ *         }
  *         onClick={() => client.camera.acquire({ video: true })}
  *       >
  *         Start camera

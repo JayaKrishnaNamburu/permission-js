@@ -72,6 +72,9 @@ export function App() {
           </a>
           <div className="masthead__links">
             <p className="micro masthead__meta">Capability bench · 06 channels</p>
+            <a className="docs-link" href="/docs/index.html">
+              API docs
+            </a>
             <GitHubLink />
           </div>
         </div>
@@ -80,13 +83,13 @@ export function App() {
       <section className="hero">
         <div className="page hero__grid">
           <div className="hero__main">
-            <p className="micro hero__eyebrow">Live capability bench</p>
-            <h1 className="hero__title">Every capability reports before it asks.</h1>
+            <p className="micro hero__eyebrow">Browser permission APIs, made consistent</p>
+            <h1 className="hero__title">Each capability reports before it asks.</h1>
             <p className="hero__intro">
-              Six working examples wired to <code>@permissionjs/react</code>. Each channel inspects
-              the browser first, then requests access only from your click. The diagnostic reports
-              what the platform exposes and what it does not. Every action prints its JSON result
-              below the controls.
+              The browser already provides the permission APIs. @permissionjs is the consistency
+              layer on top: one typed client for the six capabilities we cover, with compatibility
+              checks and browser-specific fallbacks handled. These examples inspect first, request
+              only from your click, and print each JSON result below the controls.
             </p>
             <div className="install">
               <CodeBlock
@@ -137,7 +140,9 @@ export function App() {
       <footer className="footer">
         <div className="page footer__inner">
           <p className="micro">@permissionjs · Capability bench</p>
-          <p className="footer__note">Inspect first. Request from a gesture. Branch on the code.</p>
+          <p className="footer__note">
+            Inspect first. Request from a gesture. Branch on the error name.
+          </p>
         </div>
       </footer>
     </div>

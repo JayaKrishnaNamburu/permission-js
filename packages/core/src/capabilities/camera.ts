@@ -12,7 +12,13 @@ import { MediaAccess } from './media';
  * const camera = new CameraAccess();
  * const diagnostic = await camera.inspect();
  *
- * if (diagnostic.canRequest) {
+ * const blocked =
+ *   !diagnostic.supported ||
+ *   !diagnostic.secureContext ||
+ *   diagnostic.policy.allowed === false ||
+ *   diagnostic.state === 'denied';
+ *
+ * if (!blocked) {
  *   button.addEventListener('click', async () => {
  *     const session = await camera.acquire({ video: true });
  *     video.srcObject = session.stream;

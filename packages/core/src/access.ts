@@ -2,7 +2,7 @@ import type { DiagnosticBase } from './diagnostics';
 import { ADVICE, createDiagnostic, getDiagnosticBase } from './diagnostics';
 import type { Capability, CapabilityDiagnostic } from './types';
 
-export interface AccessEnvironment {
+interface AccessEnvironment {
   base: DiagnosticBase;
   blocked: CapabilityDiagnostic | null;
 }

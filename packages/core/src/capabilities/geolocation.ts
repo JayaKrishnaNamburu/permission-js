@@ -1,6 +1,6 @@
 import { AccessGuard } from '../access';
-import { queryPermissionState, requireBrowser } from '../browser';
 import { ADVICE, createDiagnostic, diagnosticToError, withPolicyHint } from '../diagnostics';
+import { queryPermissionState, requireBrowser } from '../environment';
 import { PermissionError } from '../errors';
 import { canResetPermission, resetPermission } from '../reset';
 import type {

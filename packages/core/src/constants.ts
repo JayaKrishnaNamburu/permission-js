@@ -13,7 +13,11 @@ export const CAPABILITIES = [
 
 export type Capability = (typeof CAPABILITIES)[number];
 
-/** The permission states defined by the Permissions API. */
+/**
+ * The permission states defined by the Permissions API.
+ *
+ * `prompt` means no decision yet.
+ */
 export const PERMISSION_STATES = ['granted', 'denied', 'prompt'] as const;
 
 export type PermissionState = (typeof PERMISSION_STATES)[number];
