@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { h, insertHtml } from 'vite-plugin-insert-html';
 
 const llmsPath = fileURLToPath(new URL('../../llms.txt', import.meta.url));
 
@@ -33,9 +34,25 @@ function rootLlms(): Plugin {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), rootLlms()],
+export default defineConfig(({ command }) => ({
+  plugins: [
+    react(),
+    rootLlms(),
+    ...(command === 'build'
+      ? [
+          insertHtml({
+            head: [
+              h('script', {
+                defer: true,
+                src: 'https://analytics.jkrishna.dev/script.js',
+                'data-website-id': '09570c24-1721-4e98-ad42-47944a7001b8',
+              }),
+            ],
+          }),
+        ]
+      : []),
+  ],
   server: {
     port: 5173,
   },
-});
+}));

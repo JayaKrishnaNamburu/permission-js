@@ -1,5 +1,5 @@
-import { ADVICE, PermissionError } from '@permissionjs/core';
-import { timeStamp } from './diagnostics';
+import { PermissionError } from '@permissionjs/core';
+import { timeStamp } from './status';
 
 export type OutputTone = 'success' | 'denied' | 'cancelled' | 'error' | 'neutral';
 
@@ -14,19 +14,66 @@ export function createOutput(status: string, tone: OutputTone, data: unknown): A
   return { status, tone, at: timeStamp(), data };
 }
 
+interface GeolocationErrorLike {
+  code: number;
+  message: string;
+}
+
+function getGeolocationError(error: unknown): GeolocationErrorLike | null {
+  if (typeof error !== 'object' || error === null) {
+    return null;
+  }
+
+  const candidate = error as { code?: unknown; message?: unknown; PERMISSION_DENIED?: unknown };
+  if (typeof candidate.code !== 'number' || typeof candidate.message !== 'string') {
+    return null;
+  }
+  if (candidate.code < 1 || candidate.code > 3) {
+    return null;
+  }
+  if (error instanceof Error && !('PERMISSION_DENIED' in candidate)) {
+    return null;
+  }
+
+  return { code: candidate.code, message: candidate.message };
+}
+
 export function serializeError(error: unknown): Record<string, unknown> {
   if (error instanceof PermissionError) {
     return {
       name: error.name,
-      ...(error.code === undefined ? {} : { code: error.code }),
       capability: error.capability,
+      reason: error.reason,
+      state: error.state,
       message: error.message,
-      advice: error.advice.map(({ id, message }) => ({ id, message })),
+    };
+  }
+
+  const geolocationError = getGeolocationError(error);
+  if (geolocationError) {
+    return {
+      name: 'GeolocationPositionError',
+      code: geolocationError.code,
+      reason:
+        geolocationError.code === 1
+          ? 'PERMISSION_DENIED'
+          : geolocationError.code === 2
+            ? 'POSITION_UNAVAILABLE'
+            : 'TIMEOUT',
+      message: geolocationError.message,
     };
   }
 
   if (error instanceof Error) {
-    return { name: error.name, message: error.message };
+    const serialized: Record<string, unknown> = {
+      name: error.name,
+      message: error.message,
+    };
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'number' && code !== 0) {
+      serialized.code = code;
+    }
+    return serialized;
   }
 
   return { message: String(error) };
@@ -34,25 +81,39 @@ export function serializeError(error: unknown): Record<string, unknown> {
 
 export function outputError(error: unknown): ActionOutput {
   const permissionError = error instanceof PermissionError ? error : null;
-  const dismissed =
-    permissionError?.advice.some((item) => item.id === ADVICE.dismissed.id) ?? false;
+  const geolocationError = getGeolocationError(error);
+  const errorName = error instanceof Error ? error.name : null;
   const denied =
-    !dismissed &&
-    (permissionError?.name === 'NotAllowedError' ||
-      (permissionError?.name === 'GeolocationPositionError' && permissionError.code === 1));
+    permissionError?.reason === 'denied' ||
+    errorName === 'NotAllowedError' ||
+    geolocationError?.code === 1;
+  const blocked =
+    permissionError?.reason === 'insecure-context' ||
+    permissionError?.reason === 'permissions-policy-blocked' ||
+    permissionError?.reason === 'unsupported' ||
+    permissionError?.reason === 'window-required';
+  const timedOut = geolocationError?.code === 3;
+  const cancelled = permissionError?.reason === 'prompt' || errorName === 'AbortError';
 
-  return createOutput(
-    dismissed ? 'Cancelled' : denied ? 'Denied' : 'Error',
-    dismissed ? 'cancelled' : denied ? 'denied' : 'error',
-    { ok: false, error: serializeError(error) },
-  );
+  const status = cancelled
+    ? 'Cancelled'
+    : denied
+      ? 'Denied'
+      : blocked
+        ? 'Blocked'
+        : timedOut
+          ? 'Timed out'
+          : 'Error';
+  const tone: OutputTone = cancelled || timedOut ? 'cancelled' : denied ? 'denied' : 'error';
+
+  return createOutput(status, tone, { ok: false, error: serializeError(error) });
 }
 
 export function outputResult(status: string, result: unknown): ActionOutput {
   return createOutput(status, 'success', { ok: true, result });
 }
 
-export function outputNotificationResult(result: 'default' | 'granted' | 'denied'): ActionOutput {
+export function outputNotificationResult(result: NotificationPermission): ActionOutput {
   const status = result === 'granted' ? 'Granted' : result === 'denied' ? 'Denied' : 'Cancelled';
   const tone: OutputTone =
     result === 'granted' ? 'success' : result === 'denied' ? 'denied' : 'cancelled';

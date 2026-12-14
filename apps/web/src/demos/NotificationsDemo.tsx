@@ -1,30 +1,30 @@
-import type { NotificationPermissionResult } from '@permissionjs/core';
 import { usePermissionsClient } from '@permissionjs/react';
 import { useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { Apparatus } from '../components/Apparatus';
 import { CapabilityBand } from '../components/CapabilityBand';
 import { OutputPanel } from '../components/OutputPanel';
-import { canAttempt, timeStamp } from '../lib/diagnostics';
 import type { ActionOutput } from '../lib/output';
 import { outputError, outputNotificationResult, outputResult } from '../lib/output';
+import { canAttempt, timeStamp } from '../lib/status';
 import type { DemoProps } from './types';
 
 export function NotificationsDemo({ spec, permission }: DemoProps) {
   const client = usePermissionsClient();
-  const [result, setResult] = useState<NotificationPermissionResult | null>(null);
+  const [result, setResult] = useState<NotificationPermission | null>(null);
   const [sentAt, setSentAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [output, setOutput] = useState<ActionOutput | null>(null);
 
-  const granted = result === 'granted' || permission.diagnostic?.state === 'granted';
+  const granted = result === 'granted' || permission.status?.state === 'granted';
 
   async function request() {
     setBusy(true);
     setOutput(null);
 
     try {
-      const next = await client.notifications.request();
+      const notifications = await client.notifications.acquire();
+      const next = await notifications.requestPermission();
       setResult(next);
       setOutput(outputNotificationResult(next));
       permission.refresh();
@@ -36,18 +36,12 @@ export function NotificationsDemo({ spec, permission }: DemoProps) {
     }
   }
 
-  function send() {
+  async function send() {
     setOutput(null);
 
-    if (typeof Notification === 'undefined') {
-      setOutput(
-        outputError(new Error('This browser does not expose the Notification constructor.')),
-      );
-      return;
-    }
-
     try {
-      new Notification('@permissionjs', {
+      const notifications = await client.notifications.acquire();
+      notifications.create('@permissionjs', {
         body: 'A test notification from the capability bench.',
         tag: 'permissionjs-bench',
       });
@@ -105,7 +99,7 @@ export function NotificationsDemo({ spec, permission }: DemoProps) {
         <div className="controls">
           <ActionButton
             onClick={request}
-            disabled={busy || granted || !canAttempt(permission.diagnostic)}
+            disabled={busy || granted || !canAttempt(permission.status)}
           >
             {granted ? 'Permission granted' : 'Request permission'}
           </ActionButton>

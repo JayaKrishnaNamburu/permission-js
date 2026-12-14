@@ -4,9 +4,9 @@ import { ActionButton } from '../components/ActionButton';
 import { Apparatus } from '../components/Apparatus';
 import { CapabilityBand } from '../components/CapabilityBand';
 import { OutputPanel } from '../components/OutputPanel';
-import { canAttempt, timeStamp } from '../lib/diagnostics';
 import type { ActionOutput } from '../lib/output';
 import { outputError, outputResult } from '../lib/output';
+import { canAttempt, timeStamp } from '../lib/status';
 import type { DemoProps } from './types';
 
 function Datum({ label, value }: { label: string; value: string }) {
@@ -29,10 +29,13 @@ export function GeolocationDemo({ spec, permission }: DemoProps) {
     setOutput(null);
 
     try {
-      const next = await client.geolocation.get({
-        enableHighAccuracy: true,
-        timeout: 12_000,
-        maximumAge: 0,
+      const geolocation = await client.geolocation.acquire();
+      const next = await new Promise<GeolocationPosition>((resolve, reject) => {
+        geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 12_000,
+          maximumAge: 0,
+        });
       });
       setPosition(next);
       setOutput(
@@ -75,7 +78,7 @@ export function GeolocationDemo({ spec, permission }: DemoProps) {
         </div>
 
         <div className="controls">
-          <ActionButton onClick={locate} disabled={busy || !canAttempt(permission.diagnostic)}>
+          <ActionButton onClick={locate} disabled={busy || !canAttempt(permission.status)}>
             {position ? 'Update location' : 'Get location'}
           </ActionButton>
           <span className="controls__hint">One fix per press.</span>

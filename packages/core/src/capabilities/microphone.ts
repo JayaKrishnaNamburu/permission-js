@@ -1,23 +1,20 @@
-import type { MicrophoneOptions } from '../types';
-import { MediaAccess } from './media';
+import { CapabilityAccess } from '../capability';
+import type { MicrophoneHandle, MicrophoneOptions } from '../types';
 
-/**
- * Microphone capability. Use it standalone for a minimal bundle, or through
- * `PermissionClient.microphone`.
- *
- * @example
- * ```ts
- * import { MicrophoneAccess } from '@permissionjs/core/microphone';
- *
- * const microphone = new MicrophoneAccess();
- * const diagnostic = await microphone.inspect();
- * const session = await microphone.acquire({ audio: true });
- * ```
- */
-export class MicrophoneAccess extends MediaAccess<MicrophoneOptions> {
-  constructor() {
-    super('microphone', (options) => ({
-      audio: options?.audio ?? true,
-    }));
+export class MicrophoneAccess extends CapabilityAccess<'microphone'> {
+  readonly capability = 'microphone' as const;
+
+  protected isSupported(): boolean {
+    return (
+      typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function'
+    );
+  }
+
+  protected createHandle(): MicrophoneHandle {
+    const mediaDevices = navigator.mediaDevices;
+    return {
+      getUserMedia: (options: MicrophoneOptions = {}) =>
+        mediaDevices.getUserMedia({ audio: options.audio ?? true }),
+    };
   }
 }

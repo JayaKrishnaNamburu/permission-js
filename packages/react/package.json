@@ -1,7 +1,7 @@
 {
   "name": "@permissionjs/react",
   "version": "0.0.0",
-  "description": "React provider and hooks for browser permissions: camera, microphone, geolocation, notifications, and clipboard",
+  "description": "React provider and hooks for browser permissions: camera, microphone, geolocation, notifications, clipboard, storage access, and Bluetooth",
   "keywords": [
     "react",
     "hooks",
@@ -12,6 +12,8 @@
     "geolocation",
     "notifications",
     "clipboard",
+    "storage-access",
+    "bluetooth",
     "getusermedia",
     "typescript"
   ],

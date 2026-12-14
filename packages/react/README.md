@@ -1,10 +1,9 @@
 # @permissionjs/react
 
-React provider and `usePermission` hook for browser capability access and
-diagnostics. Hooks observe only; they never prompt or acquire.
-
-A thin React binding over the typed client. The web platform does the work; this
-package makes the same consistency layer observable from React.
+React provider and `usePermission` hook for the @permissionjs permission
+compatibility layer. Hooks observe only; they never prompt or acquire. Covers
+camera, microphone, geolocation, notifications, clipboard, storage access, and
+Bluetooth through the typed `Capability` union from `@permissionjs/core`.
 
 ## Install
 
@@ -13,6 +12,9 @@ pnpm add @permissionjs/react react
 ```
 
 `@permissionjs/core` is a peer dependency and is installed with the hook package.
+`PermissionsProvider` is optional; without it hooks and `usePermissionsClient()`
+share a default `PermissionClient`. Wrap a subtree to inject a shared or
+subclassed client.
 
 ## Usage
 
@@ -20,35 +22,39 @@ pnpm add @permissionjs/react react
 'use client';
 
 import { PermissionsProvider, usePermission, usePermissionsClient } from '@permissionjs/react';
+import { useRef } from 'react';
 
 function CameraStatus() {
   const client = usePermissionsClient();
-  const { diagnostic, loading, refresh } = usePermission('camera');
+  const { status, loading, refresh } = usePermission('camera');
+  const videoRef = useRef<HTMLVideoElement>(null);
 
   if (loading) {
     return <p>Checking camera…</p>;
   }
 
+  async function start() {
+    try {
+      const camera = await client.camera.acquire();
+      const stream = await camera.getUserMedia({ video: true });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
   return (
     <div>
-      <p>{diagnostic?.state ?? 'not reported'}</p>
-      <button
-        type="button"
-        onClick={() => client.camera.acquire({ video: true })}
-        disabled={
-          !diagnostic ||
-          !diagnostic.supported ||
-          !diagnostic.secureContext ||
-          diagnostic.policy.allowed === false ||
-          diagnostic.state === 'denied'
-        }
-      >
+      <video ref={videoRef} autoPlay playsInline muted />
+      <p>{status?.reason ?? 'not reported'}</p>
+      <button type="button" onClick={start} disabled={!status?.available}>
         Start camera
       </button>
       <button type="button" onClick={refresh}>
-        Re-inspect
+        Refresh
       </button>
-      {diagnostic?.advice.map((item) => <p key={item.id}>{item.message}</p>)}
     </div>
   );
 }
@@ -62,14 +68,13 @@ export function App() {
 }
 ```
 
-The provider is optional; without it, hooks share a default `PermissionClient`.
-Wrap a subtree when you need a shared or subclassed client.
-
 ## Rules
 
-1. Render from `diagnostic`; do not request on mount.
-2. Call acquisition methods from an event handler.
-3. Branch on `PermissionError.name`, and on `error.code` for geolocation.
+1. Render from `status.reason` and `status.available`; do not request on mount.
+2. Call `acquire()` and handle methods from an event handler (including
+   `bluetooth.requestDevice()` and `storageAccess.requestStorageAccess()`).
+3. Branch on `PermissionError.reason` for SDK checks and on platform error names
+   or geolocation `code` for native handle calls.
 4. In Next.js, components that call hooks need `'use client'`.
 
 ## Docs

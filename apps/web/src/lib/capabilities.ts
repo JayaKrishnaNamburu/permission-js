@@ -18,20 +18,23 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Camera',
     summary: 'Open a video preview from the default camera.',
     apparatus: 'Video preview',
-    example: `button.addEventListener('click', async () => {
-  const state = await client.inspect('camera');
+    example: `import { PermissionError } from '@permissionjs/core';
+import { CameraAccess } from '@permissionjs/core/camera';
 
-  const blocked =
-    !state.supported ||
-    !state.secureContext ||
-    state.policy.allowed === false ||
-    state.state === 'denied';
+const cameraAccess = new CameraAccess();
+const status = await cameraAccess.query();
+if (!status.available) return;
 
-  if (blocked) return;
-
-  const session = await client.camera.acquire();
-  video.srcObject = session.stream;
-});`,
+try {
+  const camera = await cameraAccess.acquire();
+  const stream = await camera.getUserMedia({ video: true });
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
   },
   {
     capability: 'microphone',
@@ -40,12 +43,23 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Mic',
     summary: 'Watch the input level of the default microphone.',
     apparatus: 'Input level',
-    example: `button.addEventListener('click', async () => {
-  const mic = await client.microphone.acquire();
+    example: `import { PermissionError } from '@permissionjs/core';
+import { MicrophoneAccess } from '@permissionjs/core/microphone';
 
-  // mic.stream feeds an analyser or recorder
-  mic.onEnded(() => console.log('ended'));
-});`,
+const microphoneAccess = new MicrophoneAccess();
+const status = await microphoneAccess.query();
+if (!status.available) return;
+
+try {
+  const microphone = await microphoneAccess.acquire();
+  const stream = await microphone.getUserMedia({ audio: true });
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
   },
   {
     capability: 'geolocation',
@@ -54,14 +68,27 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Location',
     summary: 'Read one position fix, with its accuracy.',
     apparatus: 'Position fix',
-    example: `button.addEventListener('click', async () => {
-  const position = await client.geolocation.get({
+    example: `import { PermissionError } from '@permissionjs/core';
+import { GeolocationAccess } from '@permissionjs/core/geolocation';
+
+const geolocationAccess = new GeolocationAccess();
+const status = await geolocationAccess.query();
+if (!status.available) return;
+
+try {
+  const geolocation = await geolocationAccess.acquire();
+
+  geolocation.getCurrentPosition(onPosition, onError, {
     enableHighAccuracy: true,
     timeout: 12_000,
   });
-
-  console.log(position.coords);
-});`,
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
   },
   {
     capability: 'notifications',
@@ -70,13 +97,27 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Notify',
     summary: 'Ask for notification permission, then deliver a test.',
     apparatus: 'Delivery',
-    example: `button.addEventListener('click', async () => {
-  const result = await client.notifications.request();
+    example: `import { PermissionError } from '@permissionjs/core';
+import { NotificationsAccess } from '@permissionjs/core/notifications';
+
+const notificationsAccess = new NotificationsAccess();
+const status = await notificationsAccess.query();
+if (!status.available) return;
+
+try {
+  const notifications = await notificationsAccess.acquire();
+  const result = await notifications.requestPermission();
 
   if (result === 'granted') {
-    new Notification('Ready');
+    notifications.create('Ready');
   }
-});`,
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
   },
   {
     capability: 'clipboard-read',
@@ -85,20 +126,23 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Read',
     summary: 'Read whatever text is currently on the clipboard.',
     apparatus: 'Clipboard in',
-    example: `button.addEventListener('click', async () => {
-  const state = await client.inspect('clipboard-read');
+    example: `import { PermissionError } from '@permissionjs/core';
+import { ClipboardReadAccess } from '@permissionjs/core/clipboard';
 
-  const blocked =
-    !state.supported ||
-    !state.secureContext ||
-    state.policy.allowed === false ||
-    state.state === 'denied';
+const clipboardReadAccess = new ClipboardReadAccess();
+const status = await clipboardReadAccess.query();
+if (!status.available) return;
 
-  if (blocked) return;
-
-  const text = await client.clipboard.readText();
-  console.log(text);
-});`,
+try {
+  const clipboard = await clipboardReadAccess.acquire();
+  const text = await clipboard.readText();
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
   },
   {
     capability: 'clipboard-write',
@@ -107,9 +151,75 @@ export const CAPABILITIES: CapabilitySpec[] = [
     shortName: 'Write',
     summary: 'Put text on the clipboard from a click.',
     apparatus: 'Clipboard out',
-    example: `button.addEventListener('click', async () => {
-  // one write per user gesture
-  await client.clipboard.writeText('Hello');
-});`,
+    example: `import { PermissionError } from '@permissionjs/core';
+import { ClipboardWriteAccess } from '@permissionjs/core/clipboard';
+
+const clipboardWriteAccess = new ClipboardWriteAccess();
+const status = await clipboardWriteAccess.query();
+if (!status.available) return;
+
+try {
+  const clipboard = await clipboardWriteAccess.acquire();
+  await clipboard.writeText('Hello');
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
+  },
+  {
+    capability: 'storage-access',
+    index: '07',
+    name: 'Storage access',
+    shortName: 'Storage',
+    summary: 'Check or request unpartitioned cookie access inside a third-party frame.',
+    apparatus: 'Storage access',
+    example: `import { PermissionError } from '@permissionjs/core';
+import { StorageAccess } from '@permissionjs/core/storage-access';
+
+const storageAccess = new StorageAccess();
+const status = await storageAccess.query();
+if (!status.available) return;
+
+// Acquire before the gesture: Safari needs requestStorageAccess() in the click task.
+try {
+  const storage = await storageAccess.acquire();
+  await storage.requestStorageAccess();
+
+  const hasAccess = await storage.hasAccess();
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
+  },
+  {
+    capability: 'bluetooth',
+    index: '08',
+    name: 'Bluetooth',
+    shortName: 'Bluetooth',
+    summary: 'Request access to a nearby Bluetooth Low Energy device.',
+    apparatus: 'Bluetooth device',
+    example: `import { PermissionError } from '@permissionjs/core';
+import { BluetoothAccess } from '@permissionjs/core/bluetooth';
+
+const bluetoothAccess = new BluetoothAccess();
+const status = await bluetoothAccess.query();
+if (!status.available) return;
+
+try {
+  const bluetooth = await bluetoothAccess.acquire();
+  const device = await bluetooth.requestDevice({ acceptAllDevices: true });
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  } else {
+    console.error(error);
+  }
+}`,
   },
 ];

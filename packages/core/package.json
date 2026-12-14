@@ -1,7 +1,7 @@
 {
   "name": "@permissionjs/core",
   "version": "0.0.0",
-  "description": "Browser capability access and diagnostics for camera, microphone, geolocation, notifications, and clipboard",
+  "description": "Real-time browser permission compatibility layer for camera, microphone, geolocation, notifications, clipboard, storage access, and Bluetooth",
   "keywords": [
     "browser",
     "permissions",
@@ -12,6 +12,8 @@
     "geolocation",
     "notifications",
     "clipboard",
+    "storage-access",
+    "bluetooth",
     "getusermedia",
     "permissions-policy",
     "web-api",
@@ -36,6 +38,11 @@
       "types": "./dist/client.d.ts",
       "import": "./dist/client.js",
       "default": "./dist/client.js"
+    },
+    "./bluetooth": {
+      "types": "./dist/capabilities/bluetooth.d.ts",
+      "import": "./dist/capabilities/bluetooth.js",
+      "default": "./dist/capabilities/bluetooth.js"
     },
     "./camera": {
       "types": "./dist/capabilities/camera.d.ts",
@@ -62,15 +69,10 @@
       "import": "./dist/capabilities/clipboard.js",
       "default": "./dist/capabilities/clipboard.js"
     },
-    "./media": {
-      "types": "./dist/capabilities/media.d.ts",
-      "import": "./dist/capabilities/media.js",
-      "default": "./dist/capabilities/media.js"
-    },
-    "./browser": {
-      "types": "./dist/browser.d.ts",
-      "import": "./dist/browser.js",
-      "default": "./dist/browser.js"
+    "./storage-access": {
+      "types": "./dist/capabilities/storage-access.d.ts",
+      "import": "./dist/capabilities/storage-access.js",
+      "default": "./dist/capabilities/storage-access.js"
     },
     "./constants": {
       "types": "./dist/constants.d.ts",
@@ -85,7 +87,6 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "bowser": "2.15.1",
     "typescript": "7.0.2",
     "vite": "8.4.2"
   }

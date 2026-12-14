@@ -1,31 +1,39 @@
-import type { CaptureSession } from '@permissionjs/core/media';
 import { usePermissionsClient } from '@permissionjs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { Apparatus } from '../components/Apparatus';
 import { CapabilityBand } from '../components/CapabilityBand';
 import { OutputPanel } from '../components/OutputPanel';
-import { canAttempt } from '../lib/diagnostics';
 import type { ActionOutput } from '../lib/output';
 import { createOutput, outputError, outputResult } from '../lib/output';
+import { canAttempt } from '../lib/status';
 import type { DemoProps } from './types';
 
 export function CameraDemo({ spec, permission }: DemoProps) {
   const client = usePermissionsClient();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const sessionRef = useRef<CaptureSession | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const mountedRef = useRef(true);
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ended, setEnded] = useState(false);
   const [output, setOutput] = useState<ActionOutput | null>(null);
 
+  function stopStream() {
+    streamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+    streamRef.current = null;
+  }
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      sessionRef.current?.stop();
-      sessionRef.current = null;
+      streamRef.current?.getTracks().forEach((track) => {
+        track.stop();
+      });
+      streamRef.current = null;
     };
   }, []);
 
@@ -35,36 +43,43 @@ export function CameraDemo({ spec, permission }: DemoProps) {
     setOutput(null);
 
     try {
-      const session = await client.camera.acquire({ video: true });
+      const camera = await client.camera.acquire();
+      const stream = await camera.getUserMedia({ video: true });
 
       if (!mountedRef.current) {
-        session.stop();
+        stream.getTracks().forEach((track) => {
+          track.stop();
+        });
         return;
       }
 
-      sessionRef.current = session;
+      streamRef.current = stream;
       if (videoRef.current) {
-        videoRef.current.srcObject = session.stream;
+        videoRef.current.srcObject = stream;
         videoRef.current.play().catch(() => undefined);
       }
 
-      session.onEnded(() => {
-        sessionRef.current = null;
-        setActive(false);
-        setEnded(true);
-        setOutput(
-          createOutput('Ended', 'cancelled', {
-            ok: false,
-            error: { name: 'StreamEnded', message: 'The browser ended the media stream.' },
-          }),
-        );
+      stream.getTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (stream.getTracks().every((item) => item.readyState === 'ended')) {
+            streamRef.current = null;
+            setActive(false);
+            setEnded(true);
+            setOutput(
+              createOutput('Ended', 'cancelled', {
+                ok: false,
+                error: { name: 'StreamEnded', message: 'The browser ended the media stream.' },
+              }),
+            );
+          }
+        });
       });
 
       setActive(true);
       setOutput(
         outputResult('Live', {
           active: true,
-          tracks: session.stream.getTracks().map((track) => ({
+          tracks: stream.getTracks().map((track) => ({
             kind: track.kind,
             label: track.label,
             readyState: track.readyState,
@@ -82,8 +97,7 @@ export function CameraDemo({ spec, permission }: DemoProps) {
   }
 
   function stop() {
-    sessionRef.current?.stop();
-    sessionRef.current = null;
+    stopStream();
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
@@ -121,7 +135,7 @@ export function CameraDemo({ spec, permission }: DemoProps) {
               Stop camera
             </ActionButton>
           ) : (
-            <ActionButton onClick={start} disabled={busy || !canAttempt(permission.diagnostic)}>
+            <ActionButton onClick={start} disabled={busy || !canAttempt(permission.status)}>
               Start camera
             </ActionButton>
           )}

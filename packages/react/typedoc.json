@@ -1,8 +1,0 @@
-{
-  "name": "@permissionjs/react",
-  "entryPoints": ["src/index.ts"],
-  "tsconfig": "tsconfig.docs.json",
-  "readme": "README.md",
-  "excludePrivate": true,
-  "excludeInternal": true
-}

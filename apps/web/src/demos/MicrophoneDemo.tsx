@@ -1,18 +1,17 @@
-import type { CaptureSession } from '@permissionjs/core/media';
 import { usePermissionsClient } from '@permissionjs/react';
 import { useEffect, useRef, useState } from 'react';
 import { ActionButton } from '../components/ActionButton';
 import { Apparatus } from '../components/Apparatus';
 import { CapabilityBand } from '../components/CapabilityBand';
 import { OutputPanel } from '../components/OutputPanel';
-import { canAttempt } from '../lib/diagnostics';
 import type { ActionOutput } from '../lib/output';
 import { createOutput, outputError, outputResult } from '../lib/output';
+import { canAttempt } from '../lib/status';
 import type { DemoProps } from './types';
 
 export function MicrophoneDemo({ spec, permission }: DemoProps) {
   const client = usePermissionsClient();
-  const sessionRef = useRef<CaptureSession | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const contextRef = useRef<AudioContext | null>(null);
   const frameRef = useRef(0);
   const meterRef = useRef<HTMLDivElement>(null);
@@ -30,6 +29,10 @@ export function MicrophoneDemo({ spec, permission }: DemoProps) {
     cancelAnimationFrame(frameRef.current);
     frameRef.current = 0;
     setLevel(0);
+    streamRef.current?.getTracks().forEach((track) => {
+      track.stop();
+    });
+    streamRef.current = null;
     const context = contextRef.current;
     contextRef.current = null;
     if (context) {
@@ -42,8 +45,10 @@ export function MicrophoneDemo({ spec, permission }: DemoProps) {
     return () => {
       mountedRef.current = false;
       cancelAnimationFrame(frameRef.current);
-      sessionRef.current?.stop();
-      sessionRef.current = null;
+      streamRef.current?.getTracks().forEach((track) => {
+        track.stop();
+      });
+      streamRef.current = null;
       contextRef.current?.close().catch(() => undefined);
       contextRef.current = null;
     };
@@ -58,21 +63,24 @@ export function MicrophoneDemo({ spec, permission }: DemoProps) {
 
     try {
       await context.resume();
-      const session = await client.microphone.acquire({ audio: true });
+      const microphone = await client.microphone.acquire();
+      const stream = await microphone.getUserMedia({ audio: true });
 
       if (!mountedRef.current) {
-        session.stop();
+        stream.getTracks().forEach((track) => {
+          track.stop();
+        });
         context.close().catch(() => undefined);
         return;
       }
 
-      sessionRef.current = session;
+      streamRef.current = stream;
       contextRef.current = context;
 
       const analyser = context.createAnalyser();
       analyser.fftSize = 1024;
       analyser.smoothingTimeConstant = 0.75;
-      context.createMediaStreamSource(session.stream).connect(analyser);
+      context.createMediaStreamSource(stream).connect(analyser);
 
       const samples = new Float32Array(analyser.fftSize);
 
@@ -88,24 +96,27 @@ export function MicrophoneDemo({ spec, permission }: DemoProps) {
         frameRef.current = requestAnimationFrame(tick);
       };
 
-      session.onEnded(() => {
-        sessionRef.current = null;
-        release();
-        setActive(false);
-        setEnded(true);
-        setOutput(
-          createOutput('Ended', 'cancelled', {
-            ok: false,
-            error: { name: 'StreamEnded', message: 'The browser ended the media stream.' },
-          }),
-        );
+      stream.getTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+          if (stream.getTracks().every((item) => item.readyState === 'ended')) {
+            release();
+            setActive(false);
+            setEnded(true);
+            setOutput(
+              createOutput('Ended', 'cancelled', {
+                ok: false,
+                error: { name: 'StreamEnded', message: 'The browser ended the media stream.' },
+              }),
+            );
+          }
+        });
       });
 
       setActive(true);
       setOutput(
         outputResult('Live', {
           active: true,
-          tracks: session.stream.getTracks().map((track) => ({
+          tracks: stream.getTracks().map((track) => ({
             kind: track.kind,
             label: track.label,
             readyState: track.readyState,
@@ -125,8 +136,6 @@ export function MicrophoneDemo({ spec, permission }: DemoProps) {
   }
 
   function stop() {
-    sessionRef.current?.stop();
-    sessionRef.current = null;
     release();
     setActive(false);
     setOutput(
@@ -158,7 +167,7 @@ export function MicrophoneDemo({ spec, permission }: DemoProps) {
               Stop microphone
             </ActionButton>
           ) : (
-            <ActionButton onClick={start} disabled={busy || !canAttempt(permission.diagnostic)}>
+            <ActionButton onClick={start} disabled={busy || !canAttempt(permission.status)}>
               Start microphone
             </ActionButton>
           )}

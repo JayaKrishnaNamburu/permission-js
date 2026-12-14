@@ -1,20 +1,21 @@
-import { ADVICE, type PermissionSnapshot } from '@permissionjs/core';
+import type { PermissionSnapshot } from '@permissionjs/core';
 import { usePermissionsClient } from '@permissionjs/react';
 import { useEffect, useState } from 'react';
 import { CAPABILITIES, type CapabilitySpec } from '../lib/capabilities';
-import { diagnosticReason, readoutState, stateLabel, timeStamp } from '../lib/diagnostics';
+import { readoutState, stateLabel, statusReason, timeStamp } from '../lib/status';
 import { ActionButton } from './ActionButton';
 import { CodeBlock } from './CodeBlock';
 import { CopyButton } from './CopyButton';
 import { StateLamp } from './StateLamp';
 
-const RESET_ADVICE_ID = ADVICE.reset.id;
+const SNAPSHOT_EXAMPLE = `import { PermissionClient } from '@permissionjs/core';
 
-const SNAPSHOT_EXAMPLE = `const client = new PermissionClient();
+const client = new PermissionClient();
 const snapshot = await client.snapshot();
 
-if (client.canReset()) {
-  await client.reset('camera');
+if (snapshot.camera.available) {
+  const camera = await client.camera.acquire();
+  const stream = await camera.getUserMedia({ video: true });
 }`;
 
 export function SnapshotPanel({ onRefresh }: { onRefresh: () => void }) {
@@ -69,21 +70,20 @@ export function SnapshotPanel({ onRefresh }: { onRefresh: () => void }) {
 
     try {
       const result = await client.reset(spec.capability);
+      const status = result.status;
+
+      setSnapshot((current) =>
+        current ? ({ ...current, [spec.capability]: status } as PermissionSnapshot) : current,
+      );
+      setCapturedAt(timeStamp());
 
       if (result.reset) {
-        setSnapshot((current) =>
-          current ? { ...current, [spec.capability]: result.diagnostic } : current,
-        );
-        setCapturedAt(timeStamp());
         setNotice(
-          `Reset ${spec.name}. The browser now reports ${stateLabel(
-            readoutState(result.diagnostic, false),
-          )}.`,
+          `Reset ${spec.name}. The browser now reports ${stateLabel(readoutState(status, false))}.`,
         );
         onRefresh();
       } else {
-        const advice = result.diagnostic.advice.find((item) => item.id === RESET_ADVICE_ID);
-        setNotice(advice?.message ?? `The browser did not reset ${spec.name}.`);
+        setNotice(`The browser did not reset ${spec.name} (${status.reason}).`);
       }
     } catch {
       setNotice(`The reset request for ${spec.name} failed.`);
@@ -113,8 +113,8 @@ export function SnapshotPanel({ onRefresh }: { onRefresh: () => void }) {
 
       <div className="snapshot__grid">
         {CAPABILITIES.map((spec) => {
-          const diagnostic = snapshot?.[spec.capability];
-          const state = diagnostic ? readoutState(diagnostic, false) : 'reading';
+          const status = snapshot?.[spec.capability];
+          const state = status ? readoutState(status, false) : 'reading';
 
           return (
             <div className="snapshot__cell" key={spec.capability}>
@@ -135,9 +135,7 @@ export function SnapshotPanel({ onRefresh }: { onRefresh: () => void }) {
                 <StateLamp state={state} />
                 <span className={`state-label state-label--${state}`}>{stateLabel(state)}</span>
               </p>
-              <p className="snapshot__reason">
-                {diagnostic ? diagnosticReason(diagnostic) : 'Reading…'}
-              </p>
+              <p className="snapshot__reason">{status ? statusReason(status) : 'Reading…'}</p>
             </div>
           );
         })}
@@ -146,7 +144,7 @@ export function SnapshotPanel({ onRefresh }: { onRefresh: () => void }) {
       <div className="snapshot__foot">
         <div>
           <p className="snapshot__note">
-            One batch read with <code>snapshot()</code>. It inspects only, so it never prompts.
+            One batch read with <code>snapshot()</code>. It only queries, so it never prompts.
           </p>
           <p className="snapshot__note" role="status">
             {notice ??

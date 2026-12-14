@@ -1,66 +1,24 @@
-import type { Capability, CapabilityDiagnostic } from '@permissionjs/core';
+import type { Capability, CapabilityStatus } from '@permissionjs/core';
 import { useCallback, useEffect, useState } from 'react';
 import { usePermissionsClient } from './provider';
 
-/**
- * State returned by {@link usePermission}.
- *
- * Hooks observe only; they never prompt or acquire.
- */
-export interface PermissionResult {
-  diagnostic: CapabilityDiagnostic | null;
+export interface PermissionResult<TCapability extends Capability = Capability> {
+  status: CapabilityStatus<TCapability> | null;
   loading: boolean;
-  /** Re-inspects the capability while the active watch continues. */
   refresh: () => void;
 }
 
-/**
- * Observes one capability and re-renders when the browser reports a change.
- *
- * Never prompts or acquires. Render status from `diagnostic`, and call
- * an acquisition method from a click handler. `diagnostic.canRequest` is the
- * derived hint for whether a request is worth attempting.
- *
- * @example
- * ```tsx
- * import { usePermission, usePermissionsClient } from '@permissionjs/react';
- *
- * function CameraButton() {
- *   const client = usePermissionsClient();
- *   const { diagnostic, loading } = usePermission('camera');
- *
- *   if (loading) return <p>Checking camera…</p>;
- *
- *   return (
- *     <>
- *       <button
- *         type="button"
- *         disabled={
- *           !diagnostic ||
- *           !diagnostic.supported ||
- *           !diagnostic.secureContext ||
- *           diagnostic.policy.allowed === false ||
- *           diagnostic.state === 'denied'
- *         }
- *         onClick={() => client.camera.acquire({ video: true })}
- *       >
- *         Start camera
- *       </button>
- *       {diagnostic?.advice.map((item) => <p key={item.id}>{item.message}</p>)}
- *     </>
- *   );
- * }
- * ```
- */
-export function usePermission(capability: Capability): PermissionResult {
+export function usePermission<TCapability extends Capability>(
+  capability: TCapability,
+): PermissionResult<TCapability> {
   const client = usePermissionsClient();
-  const [diagnostic, setDiagnostic] = useState<CapabilityDiagnostic | null>(null);
+  const [status, setStatus] = useState<CapabilityStatus<TCapability> | null>(null);
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(() => {
     setLoading(true);
-    client.inspect(capability).then((next) => {
-      setDiagnostic(next);
+    client.query(capability).then((next) => {
+      setStatus(next);
       setLoading(false);
     });
   }, [client, capability]);
@@ -73,7 +31,7 @@ export function usePermission(capability: Capability): PermissionResult {
       if (!active) {
         return;
       }
-      setDiagnostic(next);
+      setStatus(next);
       setLoading(false);
     });
 
@@ -83,5 +41,5 @@ export function usePermission(capability: Capability): PermissionResult {
     };
   }, [client, capability]);
 
-  return { diagnostic, loading, refresh };
+  return { status, loading, refresh };
 }

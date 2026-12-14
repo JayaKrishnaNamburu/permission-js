@@ -4,9 +4,9 @@ import { ActionButton } from '../components/ActionButton';
 import { Apparatus } from '../components/Apparatus';
 import { CapabilityBand } from '../components/CapabilityBand';
 import { OutputPanel } from '../components/OutputPanel';
-import { canAttempt, timeStamp } from '../lib/diagnostics';
 import type { ActionOutput } from '../lib/output';
 import { outputError, outputResult } from '../lib/output';
+import { canAttempt, timeStamp } from '../lib/status';
 import type { DemoProps } from './types';
 
 export function ClipboardReadDemo({ spec, permission }: DemoProps) {
@@ -21,7 +21,8 @@ export function ClipboardReadDemo({ spec, permission }: DemoProps) {
     setActionOutput(null);
 
     try {
-      const next = await client.clipboard.readText();
+      const clipboard = await client.clipboard.read.acquire();
+      const next = await clipboard.readText();
       const clipped = next.length > 600 ? `${next.slice(0, 600)}…` : next;
       setText(next);
       setReadAt(timeStamp());
@@ -55,7 +56,7 @@ export function ClipboardReadDemo({ spec, permission }: DemoProps) {
           {preview}
         </pre>
         <div className="controls">
-          <ActionButton onClick={read} disabled={busy || !canAttempt(permission.diagnostic)}>
+          <ActionButton onClick={read} disabled={busy || !canAttempt(permission.status)}>
             Read clipboard
           </ActionButton>
           <span className="controls__hint">

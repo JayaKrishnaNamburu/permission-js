@@ -4,9 +4,9 @@ import { ActionButton } from '../components/ActionButton';
 import { Apparatus } from '../components/Apparatus';
 import { CapabilityBand } from '../components/CapabilityBand';
 import { OutputPanel } from '../components/OutputPanel';
-import { canAttempt, timeStamp } from '../lib/diagnostics';
 import type { ActionOutput } from '../lib/output';
 import { outputError, outputResult } from '../lib/output';
+import { canAttempt, timeStamp } from '../lib/status';
 import type { DemoProps } from './types';
 
 export function ClipboardWriteDemo({ spec, permission }: DemoProps) {
@@ -21,7 +21,8 @@ export function ClipboardWriteDemo({ spec, permission }: DemoProps) {
     setActionOutput(null);
 
     try {
-      await client.clipboard.writeText(value);
+      const clipboard = await client.clipboard.write.acquire();
+      await clipboard.writeText(value);
       setCopiedAt(timeStamp());
       setActionOutput(
         outputResult('Copied', {
@@ -61,7 +62,7 @@ export function ClipboardWriteDemo({ spec, permission }: DemoProps) {
         <div className="controls">
           <ActionButton
             onClick={copy}
-            disabled={busy || value.length === 0 || !canAttempt(permission.diagnostic)}
+            disabled={busy || value.length === 0 || !canAttempt(permission.status)}
           >
             Copy text
           </ActionButton>

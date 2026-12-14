@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { type CodeToken, tokenizeCode, tokenizeJson } from '../lib/highlight';
+import { highlight } from '../lib/highlight';
 
 interface CodeBlockProps {
   code: string;
@@ -11,12 +11,7 @@ interface CodeBlockProps {
 
 export function CodeBlock({ code, className, language = 'ts', header, empty }: CodeBlockProps) {
   const classes = className ? `code-panel ${className}` : 'code-panel';
-  const tokens: CodeToken[] =
-    language === 'json'
-      ? tokenizeJson(code)
-      : language === 'sh'
-        ? [{ kind: 'plain', value: code, offset: 0 }]
-        : tokenizeCode(code);
+  const tokens = highlight(code, language);
 
   return (
     <div className={classes}>
@@ -27,11 +22,11 @@ export function CodeBlock({ code, className, language = 'ts', header, empty }: C
         <pre className="code">
           <code>
             {tokens.map((token) =>
-              token.kind === 'plain' ? (
-                token.value
+              token.type === null ? (
+                token.content
               ) : (
-                <span className={`tok tok--${token.kind}`} key={`${token.kind}-${token.offset}`}>
-                  {token.value}
+                <span className={`tok tok--${token.type}`} key={`${token.type}-${token.offset}`}>
+                  {token.content}
                 </span>
               ),
             )}

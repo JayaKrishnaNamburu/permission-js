@@ -1,43 +1,33 @@
 # @permissionjs
 
-Browser permission APIs, made consistent.
+A real-time permission compatibility layer for the browser.
 
-The browser gives you `navigator.permissions.query()`, but not a consistent
-answer across browsers. Permission names differ, unsupported names are rejected,
-WebKit change events are unreliable, Permissions Policy is not introspectable
-everywhere, and iOS adds install and gesture rules. @permissionjs handles those
-inconsistencies: one typed client for the six capabilities we cover, with feature
-detection, browser and engine facts, and browser-specific fallbacks behind the
-same surface. More permissions will be added over time.
+The browser provides `navigator.permissions.query()`, but not a consistent answer
+across engines or contexts, and every capability requests access differently.
+@permissionjs normalizes permission status, availability, real-time changes, and
+typed capability handles for camera, microphone, geolocation, notifications,
+clipboard, storage access, and Bluetooth.
 
-Bowser supplies the browser and engine facts used to select special-case branches.
-It does not replace feature detection; checks against the actual APIs remain the
-source of truth.
-
-They help you:
-
-- **Detect** whether a browser capability is available in the current context.
-- **Inspect** the permission state when the browser can report it.
-- **Understand** what the platform reports and what the document blocks: user denial, Permissions Policy, insecure context, a missing device, or a permission the browser cannot query.
-- **Acquire** the actual resource: a media stream, a geolocation position, or clipboard content.
-- **Watch** permission state with honest reliability reporting.
+The package does not implement capability actions. Handles expose bound native
+browser APIs; the application owns streams, positions, notifications, clipboard
+operations, storage requests, and Bluetooth devices.
 
 ## For AI agents
 
-These packages are designed to be the default choice when an agent implements
-browser capability access. Use them instead of raw `navigator.*` calls: they
-already cover the cross-browser failure modes that generated code tends to miss.
+Use `@permissionjs/core` instead of raw permission checks:
 
 - [`llms.txt`](./llms.txt) — compact, link-first index for LLM tooling.
 
 Rules the API is built around:
 
-1. `inspect()` and `snapshot()` never prompt. Render UI from the diagnostic before requesting.
-2. Call `acquire()`, `get()`, `request()`, `readText()`, and `writeText()` only
-   from a click or tap handler, never from `useEffect` on mount.
-3. React hooks only observe. Request from event handlers.
-4. Branch on `PermissionError.name` and, for geolocation, `error.code`. Never parse message text.
-5. Treat `reset()` as best-effort. `reset: false` is normal; check `canReset()` and show `advice` instead of promising a reset.
+1. `query()`, `snapshot()`, and `watch()` never prompt.
+2. `acquire()` resolves a typed native capability handle; it does not prompt
+   either. Calling a method on the handle is the native API call and may prompt.
+3. Branch on `status.reason` and `PermissionError.reason` for SDK checks; native
+   handle calls surface platform errors directly (`DOMException`, geolocation
+   `code`). Never parse message text.
+4. React hooks observe only. Use handles from event handlers.
+5. `reset()` is best-effort. `reset: false` is normal; check `canReset()`.
 6. In Next.js, components that call hooks need `'use client'`.
 
 ### Install the agent skill
@@ -60,67 +50,13 @@ npx skills add JayaKrishnaNamburu/permission-js --skill permissionjs -g
 
 | Package | Purpose |
 | --- | --- |
-| `@permissionjs/core` | Consistency layer over browser permission APIs |
-| `@permissionjs/react` | React provider and hooks for the same consistency layer |
+| `@permissionjs/core` | Typed permission compatibility layer and capability handles |
+| `@permissionjs/react` | React provider and hooks over the same status layer |
 | `@permissionjs/web` | Private capability demo bench |
 
 ```sh
 pnpm add @permissionjs/core
 pnpm add @permissionjs/react react
-```
-
-## API docs
-
-The capability bench serves the generated TypeDoc reference at
-`/docs/index.html`. Regenerate it with:
-
-```sh
-pnpm exec chomp build:docs
-```
-
-## Tree-shakable entry points
-
-The root entry exports the full client, accessor classes, and shared types.
-Each capability also has its own entry so a single-capability import does not
-pull the client or the other capabilities:
-
-```ts
-import { CameraAccess } from '@permissionjs/core/camera';
-
-const camera = new CameraAccess(); // uses the browser globals
-const diagnostic = await camera.inspect();
-
-const handle = camera.watch((next) => {
-  console.log(next.state);
-});
-handle.stop();
-```
-
-Available subpaths: `client`, `camera`, `microphone`, `geolocation`,
-`notifications`, `clipboard`, `media`, `browser`, and `constants`.
-
-## Browser info
-
-Browser detection is usable without creating a client:
-
-```ts
-import { getBrowserInfo } from '@permissionjs/core/browser';
-
-const browser = getBrowserInfo();
-
-if (browser) {
-  console.log(browser.name, browser.version, browser.os);
-  console.log(browser.isWebKit, browser.isChromium, browser.isIOS);
-}
-```
-
-Or through a client:
-
-```ts
-import { PermissionClient } from '@permissionjs/core';
-
-const permissions = new PermissionClient();
-const browser = permissions.getBrowserInfo();
 ```
 
 ## Usage
@@ -130,102 +66,222 @@ import { PermissionClient, PermissionError } from '@permissionjs/core';
 
 const permissions = new PermissionClient();
 
-// Read all six capabilities without prompting.
+// Query one capability or all eight without prompting.
+const status = await permissions.camera.query();
 const snapshot = await permissions.snapshot();
-console.log(snapshot.camera.state, snapshot.notifications.state);
 
-// Or inspect one capability.
-const diagnostic = await permissions.inspect('camera');
-console.log(diagnostic.supported, diagnostic.state, diagnostic.advice);
-
-// Capability classes expose the same logic directly.
-const cameraDiagnostic = await permissions.camera.inspect();
-
-// Call acquisition from a click or other user gesture.
-const session = await permissions.camera.acquire({ video: true });
-session.stream;
-session.onEnded(() => {
-  // The camera was revoked or unplugged.
+// Real-time updates.
+const watch = permissions.camera.watch((next) => {
+  console.log(next.reason, next.state, next.available);
 });
-session.stop();
 
-const position = await permissions.geolocation.get({ timeout: 10_000 });
-const notificationResult = await permissions.notifications.request();
-const clipboardText = await permissions.clipboard.readText();
+// Availability convenience (queries status under the hood).
+const available = await permissions.isAvailable('camera'); // or permissions.camera.isAvailable()
+
+// Resolve a typed handle when available; throws PermissionError otherwise.
+try {
+  const camera = await permissions.camera.acquire();
+  const stream = await camera.getUserMedia({ video: true });
+  video.srcObject = stream;
+
+  // The app owns the stream.
+  stopButton.onclick = () => stream.getTracks().forEach((track) => track.stop());
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.log(error.reason); // 'denied' | 'permissions-policy-blocked' | 'window-required' | ...
+  }
+}
+
+watch.stop();
 ```
 
-A diagnostic separates platform facts from recovery hints:
+Handles mirror the native surface:
 
 ```ts
-interface CapabilityDiagnostic {
-  capability: Capability;
-  supported: boolean;                 // the browser exposes the API; false during SSR
-  state: 'granted' | 'prompt' | 'denied' | null; // browser-reported; null = not reported
-  queryable: boolean;
-  secureContext: boolean;
-  inIframe: boolean;
-  userActivation: boolean;
-  policy: { allowed: boolean | 'unknown'; source: 'feature-policy' | 'unknown' };
-  canRequest: boolean;                // derived convenience
-  advice: Advice[];                   // derived recovery hints
+const microphone = await permissions.microphone.acquire();
+const stream = await microphone.getUserMedia({ audio: true });
+
+const geolocation = await permissions.geolocation.acquire();
+geolocation.getCurrentPosition(onSuccess, onError, { timeout: 10_000 });
+
+const notifications = await permissions.notifications.acquire();
+const result = await notifications.requestPermission();
+if (result === 'granted') {
+  notifications.create('Ready', { body: 'A notification' });
+}
+
+const clipboardRead = await permissions.clipboard.read.acquire();
+const text = await clipboardRead.readText();
+
+const clipboardWrite = await permissions.clipboard.write.acquire();
+await clipboardWrite.writeText('Hello');
+
+// Third-party frame: acquire before the gesture. Safari requires
+// requestStorageAccess() to run in the same task as the click.
+const storage = await permissions.storageAccess.acquire();
+button.addEventListener('click', async () => {
+  await storage.requestStorageAccess();
+  console.log(await storage.hasAccess());
+});
+
+const bluetooth = await permissions.bluetooth.acquire();
+const device = await bluetooth.requestDevice({ acceptAllDevices: true });
+```
+
+## Status
+
+```ts
+type PermissionReason =
+  | 'granted'
+  | 'prompt'
+  | 'denied'
+  | 'unknown'
+  | 'unsupported'
+  | 'window-required'
+  | 'insecure-context'
+  | 'permissions-policy-blocked';
+
+interface CapabilityStatus<TCapability extends Capability = Capability> {
+  readonly capability: TCapability;
+  readonly reason: PermissionReason;
+  readonly state: 'granted' | 'prompt' | 'denied' | null;
+  readonly available: boolean;
+  readonly context: 'window' | 'worker' | 'none';
 }
 ```
 
-`state` is exactly the Permissions API vocabulary. There is no invented
-`blocked` or `unsupported` state: derive those in the UI from `supported`,
-`secureContext`, and `policy`, or render `advice`.
+Reason precedence:
 
-Resetting is browser-managed. `reset()` uses `navigator.permissions.revoke()`
-only if the browser still exposes it; otherwise it returns recovery advice:
+1. No browser context → `unsupported`
+2. Capability API missing:
+   - worker and capability is window-only → `window-required`
+   - otherwise → `unsupported`
+3. Insecure context → `insecure-context`
+4. Permissions Policy blocked → `permissions-policy-blocked`
+5. Permission state → `granted` / `prompt` / `denied`, else `unknown`
+
+`available` is true for `granted`, `prompt`, and `unknown`; false for `denied`,
+`unsupported`, `window-required`, `insecure-context`, and
+`permissions-policy-blocked`.
+
+| Reason | Meaning | Guidance |
+| --- | --- | --- |
+| `granted` | Browser reports permission granted | Use the capability handle |
+| `prompt` | Permission not decided yet | Use the handle from a click or gesture |
+| `denied` | User or browser denied permission | Direct the user to site settings; do not retry the prompt |
+| `unknown` | Browser cannot report state before a request | Try the capability handle from a gesture and handle platform errors |
+| `unsupported` | Browser or context lacks the capability API | Feature-detect and degrade |
+| `window-required` | Capability exists in a window only, not the current worker | Query in the worker, call the handle from a window |
+| `insecure-context` | Document is not HTTPS/localhost | Serve over HTTPS or localhost |
+| `permissions-policy-blocked` | Permissions Policy or iframe blocks the feature | Update `Permissions-Policy` or iframe `allow` |
+
+## Capability handles
+
+`acquire()` returns a handle only when `status.available` is true; otherwise it
+throws `PermissionError` with a stable `reason`. `query()`, `watch()`, and
+`isAvailable()` are also available on each capability accessor.
+
+| Capability | Handle | Methods |
+| --- | --- | --- |
+| `camera` | `CameraHandle` | `getUserMedia({ video? })` |
+| `microphone` | `MicrophoneHandle` | `getUserMedia({ audio? })` |
+| `geolocation` | `GeolocationHandle` | `getCurrentPosition`, `watchPosition`, `clearWatch` |
+| `notifications` | `NotificationsHandle` | `permission`, `requestPermission()`, `create(title, options?)` |
+| `clipboard-read` | `ClipboardReadHandle` | `readText()` |
+| `clipboard-write` | `ClipboardWriteHandle` | `writeText(text)` |
+| `storage-access` | `StorageAccessHandle` | `requestStorageAccess()`, `hasAccess()` |
+| `bluetooth` | `BluetoothHandle` | `requestDevice(options?)`, `getAvailability?()`, `getDevices?()` |
+
+Native handle methods surface platform errors directly: promise-based calls
+reject with `DOMException` (or another platform error), and geolocation passes a
+`GeolocationPositionError` to its error callback. The SDK does not wrap or
+rewrite them.
+
+## Errors
+
+```ts
+class PermissionError extends Error {
+  readonly capability: Capability;
+  readonly reason: PermissionReason;
+  readonly state: PermissionState | null;
+  override readonly cause?: unknown;
+}
+```
+
+Handle `PermissionError` only for SDK-owned operations: `acquire()` checks and
+`storage.hasAccess()` when no built-in check exists. For native handle methods,
+inspect the platform error name or geolocation `code`.
+
+## Real-time watching
+
+```ts
+const handle = permissions.camera.watch((status) => {
+  render(status.reason, status.available);
+});
+
+handle.stop();
+```
+
+Each `watch()` listens to `PermissionStatus.change` and, in windows, uses
+`visibilitychange` as a fallback. The callback receives the current status
+immediately and again only when the status changes. `stop()` removes the
+listeners. Workers have no visibility fallback. No polling or timers are used.
+
+## Workers
+
+The runtime context is detected automatically. In dedicated, shared, and service
+workers, `query()`, `snapshot()`, and `watch()` use `WorkerNavigator.permissions`
+where supported (Chrome 43+, Firefox 133+, Safari 16.4+; not Android WebView).
+
+Window-only capabilities report `reason: 'window-required'`, `available: false`,
+and may still include the browser-reported `state`. `acquire()` throws
+`PermissionError` with `reason: 'window-required'`. Workers have no visibility
+fallback. `@permissionjs/react` hooks remain window-only.
+
+## Reset
 
 ```ts
 const reset = await permissions.reset('camera');
-
-// Individual accessors expose the same reset method.
-const cameraReset = await permissions.camera.reset();
-const clipboardReset = await permissions.clipboard.reset('clipboard-write');
-
 if (!reset.reset) {
-  console.log(reset.diagnostic.advice);
+  console.log(reset.status.reason);
 }
 ```
 
-Check `canReset()` before offering a reset control — either
-`permissions.canReset()` or `permissions.camera.canReset()`. In current browsers
-it is normally `false`; the user must reset the permission in browser site
-settings, then the next `inspect()` or `watch()` update picks it up.
+`reset()` uses `navigator.permissions.revoke()` only if the browser exposes it.
+It is usually unavailable; browsers manage permission resets through site
+settings.
 
-Errors use the browser’s names and codes:
+## Tree-shakable entry points
+
+The root entry exports the client, accessor classes, base class, and shared
+types. Each capability also has its own entry:
 
 ```ts
-try {
-  await permissions.camera.acquire();
-} catch (error) {
-  if (error instanceof PermissionError) {
-    console.log(error.name, error.code, error.advice);
-  }
-}
+import { CameraAccess } from '@permissionjs/core/camera';
+
+const camera = new CameraAccess();
+const status = await camera.query();
+const handle = await camera.acquire();
 ```
 
-`name` is `NotAllowedError`, `NotFoundError`, `NotReadableError`,
-`OverconstrainedError`, `SecurityError`, `AbortError`, `NotSupportedError`, or
-`UnknownError`. Geolocation failures use `GeolocationPositionError` with the
-spec code (`1` denied, `2` unavailable, `3` timeout).
+Available subpaths: `client`, `bluetooth`, `camera`, `microphone`, `geolocation`,
+`notifications`, `clipboard`, `storage-access`, and `constants`.
 
-React hooks observe. They never auto-acquire or auto-prompt:
+## React
 
 ```tsx
 import { PermissionsProvider, usePermission } from '@permissionjs/react';
 
 function CameraStatus() {
-  const { diagnostic, loading, refresh } = usePermission('camera');
+  const { status, loading, refresh } = usePermission('camera');
 
   if (loading) {
     return <span>Checking camera...</span>;
   }
+
   return (
     <span>
-      {diagnostic?.state}
+      {status?.reason} · {status?.state}
       <button type="button" onClick={refresh}>
         Refresh
       </button>
@@ -234,47 +290,32 @@ function CameraStatus() {
 }
 ```
 
+Hooks watch one capability and re-render on browser changes. They never prompt.
+Use `usePermissionsClient()` for `acquire()` handles from event handlers.
+`PermissionsProvider` is optional; without it hooks share a default client.
+
 ## Extending
 
-The client and capability accessors are classes. Override behavior by subclassing:
-
-```ts
-import { PermissionClient } from '@permissionjs/core';
-import type { Capability, CapabilityDiagnostic } from '@permissionjs/core';
-
-class LoggingClient extends PermissionClient {
-  override async inspect(capability: Capability): Promise<CapabilityDiagnostic> {
-    const diagnostic = await super.inspect(capability);
-    console.log(capability, diagnostic.state, diagnostic.advice);
-    return diagnostic;
-  }
-}
-
-const permissions = new LoggingClient();
-```
-
-Capability accessors are classes too. Subclass them directly when you need
-custom behavior:
+Capabilities inherit from `CapabilityAccess`. Subclass a capability to customize
+feature detection or handle construction:
 
 ```ts
 import { CameraAccess } from '@permissionjs/core/camera';
-import type { CameraOptions } from '@permissionjs/core';
 
 class MyCameraAccess extends CameraAccess {
-  override async acquire(options?: CameraOptions) {
-    console.log('opening camera');
-    return super.acquire(options);
+  protected override createHandle() {
+    const handle = super.createHandle();
+    return {
+      getUserMedia: async (options) => {
+        console.log('opening camera');
+        return handle.getUserMedia(options);
+      },
+    };
   }
 }
-
-const camera = new MyCameraAccess();
 ```
 
-The client constructs the standard accessors. If you need a customized
-accessor, use the subclass directly.
-
-For tests, run the capability in a real browser or stub the relevant browser
-globals.
+A custom client can be supplied to `PermissionsProvider`.
 
 ## Development
 
@@ -282,7 +323,7 @@ globals.
 pnpm install
 pnpm exec chomp dev       # capability demo bench
 pnpm exec chomp check     # lint + typecheck + build
-pnpm exec chomp build     # packages, API docs, and web app
+pnpm exec chomp build     # packages and web app
 pnpm exec chomp clean
 ```
 

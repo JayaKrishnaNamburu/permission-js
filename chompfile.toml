@@ -30,32 +30,6 @@ deps = [
 run = "pnpm --filter @permissionjs/react build"
 
 [[task]]
-name = "build:docs"
-target = "apps/web/public/docs/index.html"
-deps = [
-    "packages/core/src/**/*.ts",
-    "packages/core/package.json",
-    "packages/core/README.md",
-    "packages/core/typedoc.json",
-    "packages/core/tsconfig.json",
-    "packages/core/tsconfig.docs.json",
-    "packages/react/src/**/*.ts",
-    "packages/react/src/**/*.tsx",
-    "packages/react/package.json",
-    "packages/react/README.md",
-    "packages/react/typedoc.json",
-    "packages/react/tsconfig.json",
-    "packages/react/tsconfig.docs.json",
-    "tools/docs/package.json",
-    "tools/docs/theme.css",
-    "tools/docs/typedoc.json",
-    "tsconfig.base.json",
-    "build:core",
-    "build:react",
-]
-run = "pnpm --filter @permissionjs/docs build"
-
-[[task]]
 name = "build:web"
 target = "apps/web/dist/index.html"
 deps = [
@@ -70,7 +44,6 @@ deps = [
     "tsconfig.base.json",
     "build:core",
     "build:react",
-    "build:docs",
 ]
 run = "pnpm --filter @permissionjs/web build"
 
@@ -79,7 +52,6 @@ name = "build"
 deps = [
     "build:core",
     "build:react",
-    "build:docs",
     "build:web",
 ]
 display = "none"
@@ -106,10 +78,9 @@ serial = true
 
 [[task]]
 name = "dev"
-deps = ["build:docs"]
 invalidation = "always"
 run = "pnpm --filter @permissionjs/web dev"
 
 [[task]]
 name = "clean"
-run = "rm -rf packages/core/dist packages/react/dist apps/web/dist apps/web/public/docs"
+run = "rm -rf packages/core/dist packages/react/dist apps/web/dist"

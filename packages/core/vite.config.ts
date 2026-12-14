@@ -9,13 +9,13 @@ export default defineConfig({
     lib: {
       entry: {
         client: src('./src/client.ts'),
+        'capabilities/bluetooth': src('./src/capabilities/bluetooth.ts'),
         'capabilities/camera': src('./src/capabilities/camera.ts'),
         'capabilities/microphone': src('./src/capabilities/microphone.ts'),
         'capabilities/geolocation': src('./src/capabilities/geolocation.ts'),
         'capabilities/notifications': src('./src/capabilities/notifications.ts'),
         'capabilities/clipboard': src('./src/capabilities/clipboard.ts'),
-        'capabilities/media': src('./src/capabilities/media.ts'),
-        browser: src('./src/browser.ts'),
+        'capabilities/storage-access': src('./src/capabilities/storage-access.ts'),
         constants: src('./src/constants.ts'),
       },
       formats: ['es'],

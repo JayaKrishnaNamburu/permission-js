@@ -1,100 +1,26 @@
 import type { Capability, PermissionState } from './constants';
+import type { RuntimeContext } from './runtime';
 
 export type { Capability, PermissionState } from './constants';
+export type { RuntimeContext } from './runtime';
 
-export type ClipboardOperation = Extract<Capability, `clipboard-${string}`>;
+export type PermissionReason =
+  | 'granted'
+  | 'prompt'
+  | 'denied'
+  | 'unknown'
+  | 'unsupported'
+  | 'window-required'
+  | 'insecure-context'
+  | 'permissions-policy-blocked';
 
-/**
- * A recovery hint. `id` is stable for programmatic checks; `message` is written
- * for display. Prefer `advice` over parsing error messages.
- */
-export interface Advice {
-  id: string;
-  message: string;
+export interface CapabilityStatus<TCapability extends Capability = Capability> {
+  readonly capability: TCapability;
+  readonly reason: PermissionReason;
+  readonly state: PermissionState | null;
+  readonly available: boolean;
+  readonly context: RuntimeContext;
 }
-
-/**
- * What the document exposes about Permissions Policy for one capability.
- *
- * `allowed: 'unknown'` means the browser did not expose `featurePolicy`; it does
- * not mean the capability is blocked.
- */
-export interface PolicyDiagnostic {
-  allowed: boolean | 'unknown';
-  source: 'feature-policy' | 'unknown';
-}
-
-/**
- * Everything the UI knows about one capability after an inspection.
- *
- * Platform facts (`supported`, `state`, `queryable`, `secureContext`,
- * `inIframe`, `userActivation`, `policy`) are read directly from the browser.
- * `canRequest` and `advice` are derived conveniences.
- *
- * @example
- * ```ts
- * const diagnostic = await permissions.inspect('camera');
- *
- * if (!diagnostic.supported) {
- *   // The API is missing; degrade.
- * } else if (!diagnostic.secureContext || diagnostic.policy.allowed === false) {
- *   // The document blocks it; show diagnostic.advice.
- * } else if (diagnostic.state === 'denied') {
- *   // Browser settings are the only fix.
- * } else {
- *   // The capability can be requested, or is already granted.
- *   // Render a button that calls acquire().
- * }
- * ```
- */
-export interface CapabilityDiagnostic {
-  capability: Capability;
-  /** The browser exposes the API and the document is browser-like. */
-  supported: boolean;
-  /**
-   * The state reported by the Permissions API. `prompt` means no decision yet.
-   * `null` means the browser did not report a state.
-   */
-  state: PermissionState | null;
-  /** Whether the browser can report `state` before a request. */
-  queryable: boolean;
-  secureContext: boolean;
-  inIframe: boolean;
-  /** Whether a transient user activation was active during inspection. */
-  userActivation: boolean;
-  policy: PolicyDiagnostic;
-  /** Derived convenience: whether a request is worth attempting. */
-  canRequest: boolean;
-  /** Derived recovery hints, suitable for display. */
-  advice: Advice[];
-}
-
-/**
- * Handle returned by `watch()`. The getters become accurate after setup.
- *
- * `source` is `'permissions-api'` for trustworthy change events, `'visibility'`
- * when only page visibility can be observed (WebKit), and `'none'` when no
- * mechanism is available. `reliable` is false unless change events work.
- */
-export interface WatchHandle {
-  readonly reliable: boolean;
-  readonly source: 'permissions-api' | 'visibility' | 'none';
-  stop(): void;
-}
-
-/** Every capability's diagnostic, keyed by capability name. */
-export type PermissionSnapshot = Readonly<Record<Capability, CapabilityDiagnostic>>;
-
-/**
- * Result of a best-effort `reset()`. `reset: false` is a normal outcome when
- * the browser does not expose `permissions.revoke()` or keeps the grant.
- */
-export interface ResetResult {
-  reset: boolean;
-  diagnostic: CapabilityDiagnostic;
-}
-
-export type PermissionWatcher = (diagnostic: CapabilityDiagnostic) => void;
 
 export interface CameraOptions {
   video?: boolean | MediaTrackConstraints;
@@ -104,37 +30,189 @@ export interface MicrophoneOptions {
   audio?: boolean | MediaTrackConstraints;
 }
 
-export interface GeolocationOptions {
-  enableHighAccuracy?: boolean;
-  timeout?: number;
-  maximumAge?: number;
+export interface CameraHandle {
+  getUserMedia(options?: CameraOptions): Promise<MediaStream>;
 }
 
-export type NotificationPermissionResult = 'default' | 'granted' | 'denied';
+export interface MicrophoneHandle {
+  getUserMedia(options?: MicrophoneOptions): Promise<MediaStream>;
+}
 
-/**
- * Platform error names used by acquisition methods.
- *
- * Geolocation failures use `GeolocationPositionError` plus the spec numeric
- * `code` (1 denied, 2 unavailable, 3 timeout). All others are DOMException
- * names. Branch on `name`; never parse the message.
- */
-export type PermissionErrorName =
-  | 'NotAllowedError'
-  | 'NotFoundError'
-  | 'NotReadableError'
-  | 'OverconstrainedError'
-  | 'SecurityError'
-  | 'AbortError'
-  | 'NotSupportedError'
-  | 'UnknownError'
-  | 'GeolocationPositionError';
+export interface GeolocationHandle {
+  getCurrentPosition(
+    success: PositionCallback,
+    error?: PositionErrorCallback | null,
+    options?: PositionOptions,
+  ): void;
+  watchPosition(
+    success: PositionCallback,
+    error?: PositionErrorCallback | null,
+    options?: PositionOptions,
+  ): number;
+  clearWatch(watchId: number): void;
+}
+
+export interface NotificationsHandle {
+  readonly permission: NotificationPermission;
+  requestPermission(): Promise<NotificationPermission>;
+  create(title: string, options?: NotificationOptions): Notification;
+}
+
+export interface ClipboardReadHandle {
+  readText(): Promise<string>;
+}
+
+export interface ClipboardWriteHandle {
+  writeText(text: string): Promise<void>;
+}
+
+export interface StorageAccessHandle {
+  requestStorageAccess(): Promise<void>;
+  hasAccess(): Promise<boolean>;
+}
+
+export type BluetoothServiceUUID = number | string;
+export type BluetoothDescriptorUUID = number | string;
+
+export interface BluetoothDataFilter {
+  readonly dataPrefix?: BufferSource;
+  readonly mask?: BufferSource;
+}
+
+export interface BluetoothManufacturerDataFilter extends BluetoothDataFilter {
+  companyIdentifier: number;
+}
+
+export interface BluetoothServiceDataFilter extends BluetoothDataFilter {
+  service: BluetoothServiceUUID;
+}
+
+export interface BluetoothLEScanFilter {
+  readonly name?: string;
+  readonly namePrefix?: string;
+  readonly services?: BluetoothServiceUUID[];
+  readonly manufacturerData?: BluetoothManufacturerDataFilter[];
+  readonly serviceData?: BluetoothServiceDataFilter[];
+}
+
+export type BluetoothRequestOptions =
+  | {
+      filters: BluetoothLEScanFilter[];
+      optionalServices?: BluetoothServiceUUID[];
+      optionalManufacturerData?: number[];
+    }
+  | {
+      acceptAllDevices: boolean;
+      optionalServices?: BluetoothServiceUUID[];
+      optionalManufacturerData?: number[];
+    };
+
+export interface BluetoothCharacteristicProperties {
+  readonly broadcast: boolean;
+  readonly read: boolean;
+  readonly writeWithoutResponse: boolean;
+  readonly write: boolean;
+  readonly notify: boolean;
+  readonly indicate: boolean;
+  readonly authenticatedSignedWrites: boolean;
+  readonly reliableWrite: boolean;
+  readonly writableAuxiliaries: boolean;
+}
+
+export interface BluetoothRemoteGATTDescriptor {
+  readonly characteristic: BluetoothRemoteGATTCharacteristic;
+  readonly uuid: string;
+  readonly value?: DataView;
+  readValue(): Promise<DataView>;
+  writeValue(value: BufferSource): Promise<void>;
+}
+
+export interface BluetoothRemoteGATTCharacteristic extends EventTarget {
+  readonly service: BluetoothRemoteGATTService;
+  readonly uuid: string;
+  readonly properties: BluetoothCharacteristicProperties;
+  readonly value?: DataView;
+  getDescriptor(descriptor: BluetoothDescriptorUUID): Promise<BluetoothRemoteGATTDescriptor>;
+  getDescriptors(descriptor?: BluetoothDescriptorUUID): Promise<BluetoothRemoteGATTDescriptor[]>;
+  readValue(): Promise<DataView>;
+  writeValue(value: BufferSource): Promise<void>;
+  writeValueWithResponse?(value: BufferSource): Promise<void>;
+  writeValueWithoutResponse?(value: BufferSource): Promise<void>;
+  startNotifications(): Promise<BluetoothRemoteGATTCharacteristic>;
+  stopNotifications(): Promise<BluetoothRemoteGATTCharacteristic>;
+}
+
+export interface BluetoothRemoteGATTService extends EventTarget {
+  readonly device: BluetoothDevice;
+  readonly uuid: string;
+  readonly isPrimary: boolean;
+  getCharacteristic(
+    characteristic: BluetoothServiceUUID,
+  ): Promise<BluetoothRemoteGATTCharacteristic>;
+  getCharacteristics(
+    characteristic?: BluetoothServiceUUID,
+  ): Promise<BluetoothRemoteGATTCharacteristic[]>;
+  getIncludedService(service: BluetoothServiceUUID): Promise<BluetoothRemoteGATTService>;
+  getIncludedServices(service?: BluetoothServiceUUID): Promise<BluetoothRemoteGATTService[]>;
+}
+
+export interface BluetoothRemoteGATTServer {
+  readonly device: BluetoothDevice;
+  readonly connected: boolean;
+  connect(): Promise<BluetoothRemoteGATTServer>;
+  disconnect(): void;
+  getPrimaryService(service: BluetoothServiceUUID): Promise<BluetoothRemoteGATTService>;
+  getPrimaryServices(service?: BluetoothServiceUUID): Promise<BluetoothRemoteGATTService[]>;
+}
+
+export interface BluetoothDevice extends EventTarget {
+  readonly id: string;
+  readonly name?: string;
+  readonly gatt?: BluetoothRemoteGATTServer;
+  forget?(): Promise<void>;
+  watchAdvertisements?(options?: { signal?: AbortSignal }): Promise<void>;
+}
+
+export interface BluetoothHandle {
+  requestDevice(options?: BluetoothRequestOptions): Promise<BluetoothDevice>;
+  getAvailability?(): Promise<boolean>;
+  getDevices?(): Promise<BluetoothDevice[]>;
+}
+
+export interface CapabilityHandleMap {
+  camera: CameraHandle;
+  microphone: MicrophoneHandle;
+  geolocation: GeolocationHandle;
+  notifications: NotificationsHandle;
+  'clipboard-read': ClipboardReadHandle;
+  'clipboard-write': ClipboardWriteHandle;
+  'storage-access': StorageAccessHandle;
+  bluetooth: BluetoothHandle;
+}
+
+export type CapabilityHandle<TCapability extends Capability> = CapabilityHandleMap[TCapability];
+
+export interface WatchHandle {
+  stop(): void;
+}
+
+export type PermissionSnapshot = {
+  readonly [K in Capability]: CapabilityStatus<K>;
+};
+
+export interface ResetResult<TCapability extends Capability = Capability> {
+  reset: boolean;
+  status: CapabilityStatus<TCapability>;
+}
+
+export type PermissionWatcher<TCapability extends Capability = Capability> = (
+  status: CapabilityStatus<TCapability>,
+) => void;
 
 export interface PermissionErrorOptions {
-  name: PermissionErrorName;
   capability: Capability;
-  /** Spec numeric code; currently only geolocation sets it. */
-  code?: number;
-  advice?: readonly Advice[];
+  reason: PermissionReason;
+  state?: PermissionState | null;
+  message?: string;
   cause?: unknown;
 }
