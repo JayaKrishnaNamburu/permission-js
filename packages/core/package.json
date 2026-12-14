@@ -1,0 +1,92 @@
+{
+  "name": "@permissionjs/core",
+  "version": "0.0.0",
+  "description": "Browser capability access and diagnostics for camera, microphone, geolocation, notifications, and clipboard",
+  "keywords": [
+    "browser",
+    "permissions",
+    "browser-permissions",
+    "permission-api",
+    "camera",
+    "microphone",
+    "geolocation",
+    "notifications",
+    "clipboard",
+    "getusermedia",
+    "permissions-policy",
+    "web-api",
+    "typescript"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/client.js",
+  "module": "./dist/client.js",
+  "types": "./dist/client.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./camera": {
+      "types": "./dist/capabilities/camera.d.ts",
+      "import": "./dist/capabilities/camera.js",
+      "default": "./dist/capabilities/camera.js"
+    },
+    "./microphone": {
+      "types": "./dist/capabilities/microphone.d.ts",
+      "import": "./dist/capabilities/microphone.js",
+      "default": "./dist/capabilities/microphone.js"
+    },
+    "./geolocation": {
+      "types": "./dist/capabilities/geolocation.d.ts",
+      "import": "./dist/capabilities/geolocation.js",
+      "default": "./dist/capabilities/geolocation.js"
+    },
+    "./notifications": {
+      "types": "./dist/capabilities/notifications.d.ts",
+      "import": "./dist/capabilities/notifications.js",
+      "default": "./dist/capabilities/notifications.js"
+    },
+    "./clipboard": {
+      "types": "./dist/capabilities/clipboard.d.ts",
+      "import": "./dist/capabilities/clipboard.js",
+      "default": "./dist/capabilities/clipboard.js"
+    },
+    "./media": {
+      "types": "./dist/capabilities/media.d.ts",
+      "import": "./dist/capabilities/media.js",
+      "default": "./dist/capabilities/media.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js",
+      "default": "./dist/browser.js"
+    },
+    "./constants": {
+      "types": "./dist/constants.d.ts",
+      "import": "./dist/constants.js",
+      "default": "./dist/constants.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "bowser": "2.15.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}

@@ -1,0 +1,118 @@
+# @permissionjs
+
+> Browser capability access and diagnostics for camera, microphone, geolocation, notifications, and clipboard. Explains *why* access fails, not just whether it is allowed.
+
+`@permissionjs/core` is a TypeScript SDK for web apps. `inspect()` reports what the
+platform exposes without prompting: the browser permission state, Permissions
+Policy, secure context, iframe status, user activation, and missing devices.
+Acquisition methods return the resource or a normalized `PermissionError` with
+the browser’s error `name` (and geolocation `code`) plus actionable `advice`.
+
+## Packages
+
+- `@permissionjs/core` (`packages/core`): framework-independent client, capability accessors, diagnostics, errors. No runtime dependencies; browser detection is bundled at build time.
+- `@permissionjs/react` (`packages/react`): `PermissionsProvider`, `usePermission`. Hooks observe; they never prompt.
+
+Tree-shakable subpaths: `@permissionjs/core/client`, `/camera`, `/microphone`,
+`/geolocation`, `/notifications`, `/clipboard`, `/media`, `/browser`, `/constants`.
+
+```sh
+pnpm add @permissionjs/core
+pnpm add @permissionjs/react react
+```
+
+## Skill
+
+Install the agent skill with the Agent Skills CLI:
+
+```sh
+npx skills add JayaKrishnaNamburu/permission-js --skill permissionjs
+```
+
+## Repository map
+
+Paths are relative to the repository root:
+
+- `README.md`: overview, usage, extension points.
+- `packages/core/src/constants.ts`: capabilities, permission states, `isCapability()`.
+- `packages/core/src/types.ts`: diagnostic fields, error names, snapshot and reset shapes.
+- `packages/core/src/client.ts`: `inspect`, `snapshot`, `reset`, `watch`, `getBrowserInfo`.
+- `packages/react/src/hooks.ts`: observing permission state.
+
+## Rules for generated code
+
+1. `snapshot()` and `inspect()` never prompt. Render UI from the diagnostic before acquiring.
+2. Call `acquire()`, `get()`, `request()`, `readText()`, and `writeText()` only from a click or tap handler, never from `useEffect` on mount.
+3. React hooks only observe. Request from event handlers.
+4. Branch on `PermissionError.name`, and on `error.code` for geolocation. Never parse message text.
+5. Treat `reset()` as best-effort. `reset: false` is a normal result; check `canReset()` and show `diagnostic.advice`.
+6. Stop media sessions with `session.stop()`; use `session.onEnded()` for revocation.
+7. In Next.js, components that call hooks need `'use client'`. Imports are SSR-safe; calls during SSR report `supported: false`.
+
+## API
+
+```ts
+import { PermissionClient, PermissionError } from '@permissionjs/core';
+
+const permissions = new PermissionClient();
+
+const snapshot = await permissions.snapshot();
+const diagnostic = snapshot.camera;
+// supported, state, queryable, secureContext, inIframe, userActivation,
+// policy, canRequest, advice
+
+const session = await permissions.camera.acquire({ video: true });
+session.stream;       // MediaStream
+session.onEnded(...); // track ended / device revoked
+session.stop();
+
+await permissions.microphone.acquire({ audio: true });
+await permissions.geolocation.get({ timeout: 10_000 });
+await permissions.notifications.request();
+await permissions.clipboard.writeText('copied');
+await permissions.clipboard.readText();
+
+if (permissions.canReset()) {
+  const result = await permissions.reset('camera');
+  if (!result.reset) console.log(result.diagnostic.advice);
+}
+```
+
+Accessor classes are exported from the root and from their subpaths. Use a
+subpath when you want a single capability without the client:
+
+```ts
+import { CameraAccess } from '@permissionjs/core/camera';
+
+const camera = new CameraAccess();
+const diagnostic = await camera.inspect();
+```
+
+```tsx
+import { usePermission, usePermissionsClient } from '@permissionjs/react';
+
+const { diagnostic, loading, refresh } = usePermission('camera');
+```
+
+## Vocabulary
+
+- Capabilities: `camera`, `microphone`, `geolocation`, `notifications`, `clipboard-read`, `clipboard-write`.
+- Permission states (spec): `granted`, `denied`, `prompt`. `state` is `null` when the browser did not report one.
+- Platform facts: `supported`, `queryable`, `secureContext`, `inIframe`, `userActivation`, `policy`.
+- Error names (browser): `NotAllowedError`, `NotFoundError`, `NotReadableError`, `OverconstrainedError`, `SecurityError`, `AbortError`, `NotSupportedError`, `UnknownError`; geolocation uses `GeolocationPositionError` plus `code` 1/2/3.
+
+Runtime constants `CAPABILITIES`, `PERMISSION_STATES`, and the `isCapability()`
+guard are exported from `@permissionjs/core`.
+
+## Guidance
+
+- Denied is final unless `canReset()` is true and `reset()` returns `reset: true`. Otherwise the user must use browser site settings; do not retry the prompt.
+- In an iframe, check `diagnostic.policy` and add `allow="camera; microphone"` on the iframe or a `Permissions-Policy` header on the parent.
+- Firefox and Safari cannot query several permissions. That is `queryable: false` with `state: null`; use `canRequest` as the hint, not a failure.
+- If `policy.allowed === false`, the embedding page is blocking the feature.
+- If `secureContext === false`, serve over HTTPS or localhost.
+- Prefer `advice[].message` for user-facing remediation text.
+
+## Optional
+
+- `chompfile.toml`: build, lint, typecheck tasks.

@@ -1,0 +1,96 @@
+version = 0.1
+default-task = "check"
+
+[[task]]
+name = "build:core"
+target = "packages/core/dist/client.js"
+deps = [
+    "packages/core/src/**/*.ts",
+    "packages/core/package.json",
+    "packages/core/vite.config.ts",
+    "packages/core/tsconfig.build.json",
+    "tsconfig.base.json",
+]
+run = "pnpm --filter @permissionjs/core build"
+
+[[task]]
+name = "build:react"
+target = "packages/react/dist/index.js"
+deps = [
+    "packages/react/src/**/*.ts",
+    "packages/react/src/**/*.tsx",
+    "packages/react/package.json",
+    "packages/react/vite.config.ts",
+    "packages/react/tsconfig.build.json",
+    "tsconfig.base.json",
+    "build:core",
+]
+run = "pnpm --filter @permissionjs/react build"
+
+[[task]]
+name = "build:web"
+target = "apps/web/dist/index.html"
+deps = [
+    "apps/web/src/**/*.ts",
+    "apps/web/src/**/*.tsx",
+    "apps/web/src/**/*.css",
+    "apps/web/index.html",
+    "apps/web/package.json",
+    "apps/web/vite.config.ts",
+    "tsconfig.base.json",
+    "build:core",
+    "build:react",
+]
+run = "pnpm --filter @permissionjs/web build"
+
+[[task]]
+name = "build"
+deps = [
+    "build:core",
+    "build:react",
+    "build:web",
+]
+display = "none"
+stdio = "none"
+run = "echo build complete"
+
+[[task]]
+name = "lint"
+run = "pnpm exec biome check ."
+
+[[task]]
+name = "typecheck"
+deps = ["build:core", "build:react"]
+run = "pnpm -r typecheck"
+
+[[task]]
+name = "check"
+deps = [
+    "lint",
+    "typecheck",
+    "build",
+    "check:exports",
+    "check:skills",
+]
+serial = true
+
+[[task]]
+name = "check:skills"
+run = "node scripts/check-skills.mjs"
+
+[[task]]
+name = "check:exports"
+deps = [
+    "build:core",
+    "build:react",
+]
+run = "node scripts/check-exports.mjs"
+
+[[task]]
+name = "dev"
+invalidation = "always"
+run = "pnpm --filter @permissionjs/web dev"
+
+[[task]]
+name = "clean"
+run = "rm -rf packages/core/dist packages/react/dist apps/web/dist"
