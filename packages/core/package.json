@@ -1,6 +1,6 @@
 {
   "name": "@permissionjs/core",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Real-time browser permission compatibility layer for camera, microphone, geolocation, notifications, clipboard, storage access, and Bluetooth",
   "keywords": [
     "browser",
@@ -25,6 +25,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./dist/client.js",
   "module": "./dist/client.js",
   "types": "./dist/client.d.ts",

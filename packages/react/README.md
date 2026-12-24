@@ -21,6 +21,7 @@ subclassed client.
 ```tsx
 'use client';
 
+import { PermissionError } from '@permissionjs/core';
 import { PermissionsProvider, usePermission, usePermissionsClient } from '@permissionjs/react';
 import { useRef } from 'react';
 
@@ -34,6 +35,10 @@ function CameraStatus() {
   }
 
   async function start() {
+    if (!status?.available) {
+      return;
+    }
+
     try {
       const camera = await client.camera.acquire();
       const stream = await camera.getUserMedia({ video: true });
@@ -41,7 +46,11 @@ function CameraStatus() {
         videoRef.current.srcObject = stream;
       }
     } catch (error) {
-      console.error(error);
+      if (error instanceof PermissionError) {
+        console.error(error.reason, error.state);
+      } else {
+        console.error(error);
+      }
     }
   }
 
@@ -71,8 +80,9 @@ export function App() {
 ## Rules
 
 1. Render from `status.reason` and `status.available`; do not request on mount.
-2. Call `acquire()` and handle methods from an event handler (including
-   `bluetooth.requestDevice()` and `storageAccess.requestStorageAccess()`).
+2. Gate on `status.available`, then call `acquire()` and handle methods from an
+   event handler (including `bluetooth.requestDevice()` and
+   `storageAccess.requestStorageAccess()`).
 3. Branch on `PermissionError.reason` for SDK checks and on platform error names
    or geolocation `code` for native handle calls.
 4. In Next.js, components that call hooks need `'use client'`.

@@ -43,9 +43,9 @@ different library.
 2. **Acquire is passive; request from a gesture.** `acquire()` checks
    availability and returns a typed handle without prompting. Calling handle
    methods like `getUserMedia`, `getCurrentPosition`, `requestPermission`,
-   `readText`, `writeText`, or `requestStorageAccess` is the native browser call
-   and can prompt or fail. Invoke them from a click or tap handler, not from
-   `useEffect` on mount.
+   `readText`, `writeText`, `requestStorageAccess`, or `requestDevice` is the
+   native browser call and can prompt or fail. Invoke them from a click or tap
+   handler, not from `useEffect` on mount.
 3. **The app owns resources.** Stop media tracks, close resources, and handle
    platform errors directly (`DOMException` rejections; geolocation error
    callbacks with `code`).
@@ -81,6 +81,9 @@ const watch = permissions.camera.watch((status) => {
 });
 
 button?.addEventListener('click', async () => {
+  const status = await permissions.camera.query();
+  if (!status.available) return;
+
   try {
     const camera = await permissions.camera.acquire();
     const stream = await camera.getUserMedia({ video: true });
@@ -155,7 +158,8 @@ export function CameraPreview() {
 `acquire()` returns a handle or throws `PermissionError`. Native handle methods
 surface platform errors directly (promise rejections such as `DOMException`;
 geolocation error callbacks with `code`). `storage.hasAccess()` throws
-`PermissionError` when no built-in access check exists.
+`PermissionError` when no built-in access check exists. Bluetooth
+`requestDevice()` requires a secure context and a user gesture.
 
 ## Status
 

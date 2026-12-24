@@ -23,9 +23,15 @@ const permissions = new PermissionClient();
 
 const status = await permissions.camera.query();
 if (status.available) {
-  const camera = await permissions.camera.acquire();
-  const stream = await camera.getUserMedia({ video: true });
-  video.srcObject = stream;
+  try {
+    const camera = await permissions.camera.acquire();
+    const stream = await camera.getUserMedia({ video: true });
+    video.srcObject = stream;
+  } catch (error) {
+    if (error instanceof PermissionError) {
+      console.error(error.reason, error.state);
+    }
+  }
 }
 
 const watch = permissions.camera.watch((next) => {
@@ -34,7 +40,10 @@ const watch = permissions.camera.watch((next) => {
 watch.stop();
 ```
 
-Every capability accessor has the same shape:
+Every capability accessor extends `CapabilityAccess` and exposes the same
+`query()`, `watch()`, `isAvailable()`, `acquire()`, `canReset()`, and `reset()`
+surface. Gate on `status.available` before acquiring; `acquire()` re-checks and
+throws `PermissionError` if the capability is unavailable. Once the gate passes:
 
 ```ts
 const camera = await permissions.camera.acquire();
@@ -62,6 +71,7 @@ button.addEventListener('click', async () => {
   console.log(await storage.hasAccess());
 });
 
+// Web Bluetooth requires a secure context and a user gesture.
 const bluetooth = await permissions.bluetooth.acquire();
 const device = await bluetooth.requestDevice({ acceptAllDevices: true });
 ```
@@ -103,6 +113,8 @@ and `isAvailable()` are also available per accessor.
   `PermissionError` with `reason` and `state`.
 - `storage.hasAccess()` may throw `PermissionError` when the browser exposes no
   built-in access check.
+- `BluetoothHandle` exposes `requestDevice()`, plus `getAvailability()` and
+  `getDevices()` only when the browser supports them.
 - Handle methods call the native browser APIs directly, so prompts and platform
   errors happen there (`DOMException` rejections; geolocation error callbacks).
   The SDK does not wrap them, and the app owns any resulting resources.
@@ -122,10 +134,20 @@ report permission state. Window-only capabilities report
 ## Single-capability imports
 
 ```ts
+import { PermissionError } from '@permissionjs/core';
 import { CameraAccess } from '@permissionjs/core/camera';
 
-const camera = new CameraAccess();
-const status = await camera.query();
+const cameraAccess = new CameraAccess();
+const status = await cameraAccess.query();
+if (!status.available) return;
+
+try {
+  const camera = await cameraAccess.acquire();
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  }
+}
 ```
 
 Available subpaths: `client`, `bluetooth`, `camera`, `microphone`, `geolocation`,

@@ -78,24 +78,32 @@ const watch = permissions.camera.watch((next) => {
 // Availability convenience (queries status under the hood).
 const available = await permissions.isAvailable('camera'); // or permissions.camera.isAvailable()
 
-// Resolve a typed handle when available; throws PermissionError otherwise.
-try {
-  const camera = await permissions.camera.acquire();
-  const stream = await camera.getUserMedia({ video: true });
-  video.srcObject = stream;
+// Gate on status.available, then acquire and use the typed handle.
+if (status.available) {
+  try {
+    const camera = await permissions.camera.acquire();
+    const stream = await camera.getUserMedia({ video: true });
+    video.srcObject = stream;
 
-  // The app owns the stream.
-  stopButton.onclick = () => stream.getTracks().forEach((track) => track.stop());
-} catch (error) {
-  if (error instanceof PermissionError) {
-    console.log(error.reason); // 'denied' | 'permissions-policy-blocked' | 'window-required' | ...
+    // The app owns the stream.
+    stopButton.onclick = () => stream.getTracks().forEach((track) => track.stop());
+  } catch (error) {
+    if (error instanceof PermissionError) {
+      console.log(error.reason, error.state);
+    }
   }
 }
 
 watch.stop();
 ```
 
-Handles mirror the native surface:
+Every capability accessor inherits the same flow from `CapabilityAccess`: call
+`query()`, gate on `status.available`, then `acquire()` and invoke handle methods
+inside `try/catch`. `acquire()` re-checks availability and throws
+`PermissionError` if it changed. Accessors also expose `watch()`,
+`isAvailable()`, `canReset()`, and `reset()`.
+
+Handles mirror the native surface once the availability gate passes:
 
 ```ts
 const microphone = await permissions.microphone.acquire();
@@ -124,6 +132,7 @@ button.addEventListener('click', async () => {
   console.log(await storage.hasAccess());
 });
 
+// Web Bluetooth requires a secure context and a user gesture.
 const bluetooth = await permissions.bluetooth.acquire();
 const device = await bluetooth.requestDevice({ acceptAllDevices: true });
 ```
@@ -253,15 +262,26 @@ settings.
 
 ## Tree-shakable entry points
 
-The root entry exports the client, accessor classes, base class, and shared
-types. Each capability also has its own entry:
+The root entry exports `PermissionClient`, all accessor classes,
+`CapabilityAccess`, `PermissionError`, constants, and shared types. Each
+capability also has its own subpath entry with the same accessor API:
 
 ```ts
+import { PermissionError } from '@permissionjs/core';
 import { CameraAccess } from '@permissionjs/core/camera';
 
-const camera = new CameraAccess();
-const status = await camera.query();
-const handle = await camera.acquire();
+const cameraAccess = new CameraAccess();
+const status = await cameraAccess.query();
+if (!status.available) return;
+
+try {
+  const camera = await cameraAccess.acquire();
+  const stream = await camera.getUserMedia({ video: true });
+} catch (error) {
+  if (error instanceof PermissionError) {
+    console.error(error.reason, error.state);
+  }
+}
 ```
 
 Available subpaths: `client`, `bluetooth`, `camera`, `microphone`, `geolocation`,

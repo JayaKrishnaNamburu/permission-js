@@ -47,7 +47,7 @@ Paths are relative to the repository root:
 ## Rules for generated code
 
 1. `query()`, `snapshot()`, and `watch()` never prompt. Render UI from `status.reason` and `status.available`.
-2. `acquire()` checks availability and returns a handle without prompting. Call capability handle methods that request access from a click or tap handler, never from `useEffect` on mount.
+2. `acquire()` checks availability and returns a handle without prompting. Gate on `status.available` first, then call capability handle methods that request access (`getUserMedia`, `requestDevice`, `requestStorageAccess`, etc.) from a click or tap handler, never from `useEffect` on mount.
 3. Branch on `status.reason` and `PermissionError.reason` for SDK checks; native handle calls surface platform errors directly (`DOMException` rejections, geolocation `code`). Never parse message text.
 4. React hooks only observe. Request from event handlers with `usePermissionsClient()`.
 5. Treat `reset()` as best-effort. `reset: false` is normal; check `canReset()`.
@@ -71,12 +71,19 @@ const watch = permissions.camera.watch((next) => {
   console.log(next.reason, next.state, next.available, next.context);
 });
 
-const camera = await permissions.camera.acquire();
-const stream = await camera.getUserMedia({ video: true });
+// Same flow per accessor: query, gate on available, acquire, then call the handle.
+if (status.available) {
+  try {
+    const camera = await permissions.camera.acquire();
+    const stream = await camera.getUserMedia({ video: true });
+    stream.getTracks().forEach((track) => track.stop());
+  } catch (error) {
+    if (error instanceof PermissionError) console.log(error.reason, error.state);
+  }
+}
 
-// Stop watching and release resources when done.
+// Stop watching when done.
 watch.stop();
-stream.getTracks().forEach((track) => track.stop());
 
 await permissions.microphone.acquire();
 await permissions.geolocation.acquire(); // handle.getCurrentPosition(...)
@@ -92,14 +99,22 @@ if (permissions.canReset()) {
 }
 ```
 
-Accessor classes are exported from the root and from their subpaths:
+Accessor classes are exported from the root and from their subpaths with the same API:
 
 ```ts
+import { PermissionError } from '@permissionjs/core';
 import { CameraAccess } from '@permissionjs/core/camera';
 
-const camera = new CameraAccess();
-const status = await camera.query();
-const handle = await camera.acquire();
+const cameraAccess = new CameraAccess();
+const status = await cameraAccess.query();
+if (!status.available) return;
+
+try {
+  const camera = await cameraAccess.acquire();
+  const stream = await camera.getUserMedia({ video: true });
+} catch (error) {
+  if (error instanceof PermissionError) console.log(error.reason, error.state);
+}
 ```
 
 ```tsx
@@ -154,5 +169,6 @@ built-in check.
 - `window-required`: query state in the worker, call the handle from a window.
 - `insecure-context`: serve over HTTPS or localhost.
 - `permissions-policy-blocked`: update `Permissions-Policy` or iframe `allow`.
+- Bluetooth: `requestDevice()` requires a secure context and a user gesture.
 - Real-time watch: each `watch()` listens to `PermissionStatus.change` plus a window-only visibility fallback; callbacks fire on initial status and actual changes.
 - No polling and no runtime advice strings; remediation guidance lives in docs.
